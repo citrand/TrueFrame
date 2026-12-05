@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TrueFrame.App/TrueFrame.App.csproj" />
+    <Project Path="src/TrueFrame.Core/TrueFrame.Core.csproj" />
+    <Project Path="src/TrueFrame.Overlay/TrueFrame.Overlay.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TrueFrame.Core.Tests/TrueFrame.Core.Tests.csproj" />
+  </Folder>
+</Solution>

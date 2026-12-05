@@ -1,0 +1,95 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="using:FluentAvalonia.UI.Controls"
+        xmlns:vm="using:TrueFrame.App.ViewModels"
+        x:Class="TrueFrame.App.Views.ViewerToolbarWindow"
+        x:DataType="vm:GalleryViewModel"
+        Title="TrueFrame Viewer Controls"
+        Width="1240" Height="110"
+        FontSize="22"
+        Background="Transparent"
+        TransparencyLevelHint="Transparent"
+        TransparencyBackgroundFallback="Transparent">
+
+  <!-- Rendered onto the overlay that floats below the enlarged photo: an ornament in the sense of the
+       visionOS guidelines, a small translucent capsule with borderless buttons. -->
+  <Window.Styles>
+    <!-- The Fluent theme shrinks a pressed button slightly, which looks like a jump in VR. -->
+    <Style Selector="Button:pressed, ToggleButton:pressed">
+      <Setter Property="RenderTransform" Value="none" />
+    </Style>
+    <Style Selector="Button">
+      <!-- React when the trigger is pulled; waiting for the release feels sluggish with a laser. -->
+      <Setter Property="ClickMode" Value="Press" />
+      <Setter Property="MinHeight" Value="70" />
+      <Setter Property="CornerRadius" Value="35" />
+      <Setter Property="MinWidth" Value="170" />
+      <Setter Property="FontSize" Value="22" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+  </Window.Styles>
+
+  <Border Classes="glass ornament" CornerRadius="55">
+  <Border Classes="well" CornerRadius="47" Padding="12,0">
+  <Border.Resources>
+    <SolidColorBrush x:Key="ButtonBackground" Color="Transparent" />
+        <SolidColorBrush x:Key="ButtonBorderBrush" Color="Transparent" />
+        <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#30FFFFFF" />
+        <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="Transparent" />
+        <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#50FFFFFF" />
+        <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="Transparent" />
+        <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="Transparent" />
+        <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="Transparent" />
+        <SolidColorBrush x:Key="ToggleButtonBackground" Color="Transparent" />
+        <SolidColorBrush x:Key="ToggleButtonBorderBrush" Color="Transparent" />
+        <SolidColorBrush x:Key="ToggleButtonBackgroundPointerOver" Color="#30FFFFFF" />
+        <SolidColorBrush x:Key="ToggleButtonBorderBrushPointerOver" Color="Transparent" />
+  </Border.Resources>
+  <Grid Classes="halo" ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="14" VerticalAlignment="Center">
+    <Button Command="{Binding ShowOlderCommand}">
+      <StackPanel Orientation="Horizontal" Spacing="10">
+        <ui:FASymbolIcon Symbol="ChevronLeft" FontSize="24" />
+        <TextBlock Text="Older" />
+      </StackPanel>
+    </Button>
+
+    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center" HorizontalAlignment="Center">
+    <!-- A full-size photo takes a moment to read; the one before it stays up meanwhile. -->
+    <ui:FAProgressRing IsIndeterminate="True" Width="30" Height="30" VerticalAlignment="Center"
+                       IsVisible="{Binding IsViewerLoading}" />
+    <StackPanel VerticalAlignment="Center">
+      <TextBlock Text="{Binding SelectedPhoto.Details, FallbackValue=''}"
+                 HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+      <TextBlock Text="{Binding SelectedPhoto.World, FallbackValue=''}"
+                 FontSize="15" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"
+                 Foreground="{StaticResource SecondaryTextBrush}" />
+    </StackPanel>
+    </StackPanel>
+
+    <!-- Size, place and surroundings of the photo: a panel that opens next to it. -->
+    <ToggleButton Grid.Column="2" MinHeight="70" CornerRadius="35" FontSize="22"
+                  IsChecked="{Binding IsViewerSettingsOpen}">
+      <StackPanel Orientation="Horizontal" Spacing="10">
+        <ui:FASymbolIcon Symbol="Settings" FontSize="24" />
+        <TextBlock Text="Photo" />
+      </StackPanel>
+    </ToggleButton>
+
+    <Button Grid.Column="3" Command="{Binding ShowNewerCommand}">
+      <StackPanel Orientation="Horizontal" Spacing="10">
+        <TextBlock Text="Newer" />
+        <ui:FASymbolIcon Symbol="ChevronRight" FontSize="24" />
+      </StackPanel>
+    </Button>
+
+    <Button Grid.Column="4" Classes="accent" Command="{Binding CloseViewerCommand}">
+      <StackPanel Orientation="Horizontal" Spacing="10">
+        <ui:FASymbolIcon Symbol="Dismiss" FontSize="24" />
+        <TextBlock Text="Close" />
+      </StackPanel>
+    </Button>
+  </Grid>
+  </Border>
+  </Border>
+</Window>

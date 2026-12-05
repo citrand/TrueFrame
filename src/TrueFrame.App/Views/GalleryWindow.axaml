@@ -1,0 +1,211 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="using:FluentAvalonia.UI.Controls"
+        xmlns:vm="using:TrueFrame.App.ViewModels"
+        x:Class="TrueFrame.App.Views.GalleryWindow"
+        x:DataType="vm:GalleryViewModel"
+        Title="TrueFrame"
+        Width="1276" Height="952"
+        FontSize="20"
+        Background="Transparent"
+        TransparencyLevelHint="Transparent"
+        TransparencyBackgroundFallback="Transparent">
+
+  <!-- The photos of the selected day. This window is never shown on the desktop: it is rendered onto a
+       SteamVR overlay that floats in the room and is operated with the laser pointer. The list of days
+       and the controls are panels of their own (DayListWindow, ControlsWindow) that float slightly in
+       front of this one. Everything is sized for pointing from a distance rather than for a mouse. -->
+  <Window.Styles>
+    <!-- Thumbnails: rounded like the panel they sit in, and lifted towards the user under the laser. -->
+    <Style Selector="Border.thumb">
+      <Setter Property="CornerRadius" Value="20" />
+      <Setter Property="Padding" Value="4" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+    </Style>
+    <Style Selector="Border.thumb:pointerover">
+      <Setter Property="Background" Value="#D0FFFFFF" />
+      <Setter Property="RenderTransform" Value="scale(1.04)" />
+    </Style>
+    <Style Selector="Border.thumb.selected">
+      <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+    </Style>
+    <Style Selector="Border.picture">
+      <Setter Property="CornerRadius" Value="16" />
+      <Setter Property="ClipToBounds" Value="True" />
+      <Setter Property="Background" Value="#30FFFFFF" />
+    </Style>
+
+    <Style Selector="ListBoxItem">
+      <Setter Property="MinHeight" Value="72" />
+      <Setter Property="Padding" Value="20,8" />
+      <Setter Property="FontSize" Value="20" />
+    </Style>
+    <Style Selector="Slider">
+      <Setter Property="MinHeight" Value="48" />
+    </Style>
+  </Window.Styles>
+
+  <Border Classes="glass">
+    <Border Classes="well">
+      <Grid RowDefinitions="Auto,*">
+        <TextBlock Classes="halo" Margin="34,22,34,12" VerticalAlignment="Center">
+          <Run Text="{Binding SelectedDay.ListTitle, FallbackValue=Photos, TargetNullValue=Photos}"
+               FontSize="30" FontWeight="SemiBold" />
+          <Run Text="   " />
+          <Run Text="{Binding SelectedDay.CountText, FallbackValue='', TargetNullValue=''}"
+               FontSize="18" Foreground="{StaticResource SecondaryTextBrush}" />
+        </TextBlock>
+
+        <!-- The repeater only creates the rows near the viewport, and a thumbnail is decoded the first
+             time its cell is shown, so scrolling loads photos lazily. The cells are plain borders:
+             themed buttons made every scrolled frame several times more expensive to lay out and draw.
+             The bottom margin keeps the last row clear of the controls in front of the lower edge. -->
+        <ScrollViewer x:Name="GalleryScroll" Grid.Row="1" Margin="22,0,6,0"
+                      HorizontalScrollBarVisibility="Disabled" AllowAutoHide="False">
+          <ui:FAItemsRepeater x:Name="ThumbRepeater" ItemsSource="{Binding SelectedDay.Photos}"
+                              Margin="6,6,26,70" ElementClearing="OnThumbCleared">
+            <ui:FAItemsRepeater.Layout>
+              <ui:FAUniformGridLayout MinItemWidth="280" MinItemHeight="188"
+                                      MinRowSpacing="14" MinColumnSpacing="14"
+                                      ItemsStretch="Uniform" />
+            </ui:FAItemsRepeater.Layout>
+            <ui:FAItemsRepeater.ItemTemplate>
+              <DataTemplate x:DataType="vm:PhotoViewModel">
+                <!-- The outer border is the highlight ring; the inner one rounds the picture itself. -->
+                <Border Classes="thumb" Classes.selected="{Binding IsSelected}" PointerPressed="OnThumbPressed">
+                  <Border Classes="picture">
+                    <Panel>
+                      <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"
+                             RenderOptions.BitmapInterpolationMode="LowQuality" />
+                      <Border VerticalAlignment="Bottom" HorizontalAlignment="Left"
+                              Background="#A0000000" CornerRadius="10" Padding="10,3" Margin="8">
+                        <TextBlock Text="{Binding TimeText}" FontSize="16" Foreground="White" />
+                      </Border>
+                    </Panel>
+                  </Border>
+                </Border>
+              </DataTemplate>
+            </ui:FAItemsRepeater.ItemTemplate>
+          </ui:FAItemsRepeater>
+        </ScrollViewer>
+
+        <TextBlock Grid.Row="1"
+                   IsVisible="{Binding HasLibraryMessage}"
+                   Text="{Binding LibraryMessage}"
+                   Classes="caption halo" FontSize="24"
+                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                   TextAlignment="Center" MaxWidth="800" />
+
+        <!-- Settings: a thicker sheet on top of the photos. -->
+        <Border Grid.RowSpan="2" Width="540" HorizontalAlignment="Right" Margin="0,14,14,76"
+                IsVisible="{Binding IsSettingsOpen}"
+                Background="{StaticResource WellThickBrush}"
+                BorderBrush="{StaticResource GlassEdgeBrush}" BorderThickness="1.5"
+                CornerRadius="26" ClipToBounds="True"
+                Padding="28,22,8,22">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled" AllowAutoHide="False">
+            <StackPanel Spacing="10" Margin="0,0,24,0">
+              <TextBlock Classes="title" Text="Gallery" />
+              <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,0">
+                <TextBlock Text="Height (relative to your eyes)" />
+                <TextBlock Grid.Column="1" Classes="caption"
+                           Text="{Binding GalleryHeightMeters, StringFormat='{}{0:+0.00;-0.00;0.00} m'}" />
+              </Grid>
+              <Slider Minimum="-1" Maximum="1" Value="{Binding GalleryHeightMeters}"
+                      TickFrequency="0.05" IsSnapToTickEnabled="True" />
+
+              <!-- The glass of the panels, from black to white. Very bright worlds wash white glass out
+                   and the text with it; darker glass keeps it readable. -->
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Panel brightness" />
+                <TextBlock Grid.Column="1" Classes="caption"
+                           Text="{Binding GalleryGlassBrightness, StringFormat='{}{0:0%}'}" />
+              </Grid>
+              <Slider Minimum="0" Maximum="1" Value="{Binding GalleryGlassBrightness}"
+                      TickFrequency="0.05" IsSnapToTickEnabled="True" />
+              <TextBlock Classes="caption" Text="The settings of an enlarged photo are next to the photo." />
+
+              <!-- The light on the left wrist that shows and hides the gallery. -->
+              <TextBlock Classes="title" Text="Wrist light" Margin="0,14,0,0" />
+              <TextBlock Classes="caption" TextWrapping="Wrap"
+                         Text="Shows while the left wrist is turned this far over and looked at. 0° is the top of the controller towards your eyes, 90° edge-on." />
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Wrist angle" />
+                <TextBlock Grid.Column="1" Classes="caption"
+                           Text="{Binding WristAngleDegrees, StringFormat='{}{0:0}°'}" />
+              </Grid>
+              <Slider Minimum="0" Maximum="180" Value="{Binding WristAngleDegrees}"
+                      TickFrequency="5" IsSnapToTickEnabled="True" />
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Allowed range" />
+                <TextBlock Grid.Column="1" Classes="caption"
+                           Text="{Binding WristToleranceDegrees, StringFormat='{}±{0:0}°'}" />
+              </Grid>
+              <Slider Minimum="5" Maximum="90" Value="{Binding WristToleranceDegrees}"
+                      TickFrequency="5" IsSnapToTickEnabled="True" />
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Brightness" />
+                <TextBlock Grid.Column="1" Classes="caption"
+                           Text="{Binding WristBrightness, StringFormat='{}{0:0%}'}" />
+              </Grid>
+              <Slider Minimum="0.1" Maximum="1" Value="{Binding WristBrightness}"
+                      TickFrequency="0.05" IsSnapToTickEnabled="True" />
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Position X" />
+                <TextBlock Grid.Column="1" Classes="caption"
+                           Text="{Binding WristOffsetX, StringFormat='{}{0:+0.00;-0.00;0.00} m'}" />
+              </Grid>
+              <Slider Minimum="-0.15" Maximum="0.15" Value="{Binding WristOffsetX}"
+                      TickFrequency="0.01" IsSnapToTickEnabled="True" />
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Position Y" />
+                <TextBlock Grid.Column="1" Classes="caption"
+                           Text="{Binding WristOffsetY, StringFormat='{}{0:+0.00;-0.00;0.00} m'}" />
+              </Grid>
+              <Slider Minimum="-0.15" Maximum="0.15" Value="{Binding WristOffsetY}"
+                      TickFrequency="0.01" IsSnapToTickEnabled="True" />
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Position Z" />
+                <TextBlock Grid.Column="1" Classes="caption"
+                           Text="{Binding WristOffsetZ, StringFormat='{}{0:+0.00;-0.00;0.00} m'}" />
+              </Grid>
+              <Slider Minimum="-0.15" Maximum="0.15" Value="{Binding WristOffsetZ}"
+                      TickFrequency="0.01" IsSnapToTickEnabled="True" />
+
+              <TextBlock Classes="title" Text="General" Margin="0,14,0,0" />
+              <ToggleSwitch IsChecked="{Binding AutoOpenNewPhotos}" FontSize="20"
+                            OnContent="Open new photos automatically"
+                            OffContent="Open new photos automatically" />
+
+              <TextBlock Classes="title" Text="Folders" Margin="0,14,0,0" />
+              <TextBlock Classes="caption" Text="Photos in the highlighted folders are shown." />
+              <ItemsControl ItemsSource="{Binding Folders}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel ItemSpacing="8" LineSpacing="8" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:FolderOptionViewModel">
+                    <ToggleButton IsChecked="{Binding IsShown}" Content="{Binding Name}"
+                                  MinHeight="48" Padding="18,6" FontSize="18" CornerRadius="24" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <TextBlock Classes="caption" Text="{Binding PhotoFolder}" Margin="0,8,0,0" />
+              <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                      Command="{Binding RescanCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <ui:FASymbolIcon Symbol="Refresh" FontSize="22" />
+                  <TextBlock Text="Rescan" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
+      </Grid>
+    </Border>
+  </Border>
+</Window>

@@ -1,0 +1,163 @@
+# TrueFrame
+
+TrueFrame is a SteamVR overlay for looking at your VRChat photos without leaving VR.
+
+Photos viewed inside a VRChat world are tinted by the world's lighting and post-processing, so it is hard
+to judge how a shot really turned out. Checking on the desktop means taking the headset off. TrueFrame
+draws your photos on SteamVR overlays, which SteamVR composites on top of the game, so you see each
+picture with its true colors.
+
+## Requirements
+
+- Windows 10/11 (x64)
+- SteamVR
+- [.NET 10 SDK](https://dotnet.microsoft.com/download) to build, or the .NET 10 runtime to run a build
+  somebody else made
+
+## Getting started
+
+1. Build TrueFrame. This fills the `publish` folder:
+
+   ```powershell
+   .\build.cmd
+   ```
+
+2. Start SteamVR.
+3. Run `publish\register.cmd` once. From then on SteamVR starts TrueFrame together with itself.
+   Run it again after moving the folder. `publish\unregister.cmd` undoes it.
+4. To use it right away without restarting SteamVR, start `publish\TrueFrame.exe`.
+
+TrueFrame has no desktop window and exits when SteamVR closes. Started without SteamVR, it waits up to
+ten minutes for SteamVR and then exits; it never launches SteamVR itself.
+
+## Using it in VR
+
+**Showing the gallery.** The gallery is hidden when TrueFrame starts. Turn your left wrist over and
+look at it, as if looking at the inside of your wrist: a soft light appears on it. Bring the right
+controller to the light (it swells and the controller buzzes) and pull the trigger. The gallery
+appears in front of you; the same gesture hides it again.
+
+**Pointing.** Point a controller at the gallery and the SteamVR laser pointer appears. It goes away,
+handing the controllers back to the game, when you point elsewhere. No need to open the SteamVR
+dashboard.
+
+**The gallery.** Three panels float in the room:
+
+- on the left the list of days; click a day to see its photos,
+- in the middle the photos of that day; scroll with the thumbstick, click a photo to enlarge it,
+- at the bottom a bar with **Latest** (jump to the newest photo), **Recenter** (bring the gallery in
+  front of you again) and **Settings**.
+
+New photos show up as soon as VRChat saves them.
+
+**An enlarged photo.** The photo floats in front of the gallery at its full resolution. The bar
+below it has **Older** and **Newer** to step through the photos, **Photo** for the settings of the
+enlarged photo, and **Close**. The bar stays in place from photo to photo; the photo stands on it,
+so portrait photos reach further up.
+
+### Settings
+
+**Settings** in the bar of the gallery:
+
+| Setting | What it does |
+| --- | --- |
+| Height | How high the gallery floats, relative to your eyes |
+| Panel brightness | The glass of the panels, from black to white; darker glass keeps text readable in very bright worlds |
+| Wrist angle | How far the left wrist has to be turned over for the light to show: 0° is the top of the controller towards your eyes, 90° edge-on |
+| Allowed range | How far from that angle the wrist may be, either way |
+| Brightness | How bright the wrist light is |
+| Position X / Y / Z | Where the light sits, along the controller's own axes |
+| Open new photos automatically | Enlarges a photo as soon as VRChat saves it |
+| Folders | Which subfolders of the photo folder are shown |
+| Rescan | Reads the photo folder again |
+
+**Photo** in the bar below an enlarged photo:
+
+| Setting | What it does |
+| --- | --- |
+| Size | The longest edge of the photo |
+| Distance | How far in front of the gallery the photo floats |
+| Height | The height of the photo, kept apart from the gallery's |
+| Soft dark frame | How far a soft dark frame reaches around the photo |
+| Darkness | How dark that frame, or the darkened view, is |
+| Darken the whole view | Darkens everything behind the photo instead of only a frame |
+
+Everything is kept in `%APPDATA%\TrueFrame\settings.json`. Deleting that file brings all settings
+back to their defaults.
+
+### Photo folder
+
+The VRChat photo folder is detected automatically (`Pictures\VRChat`, or `picture_output_folder` from
+VRChat's `config.json`). The `Emoji`, `Stickers` and `Prints` subfolders are skipped at first, since
+VRChat fills them with images that are not your own camera photos. To use another folder, set
+`PhotoFolder` in `settings.json`.
+
+The time, size and world of a photo come from the metadata VRChat embeds in the image file. Edited
+copies that lost this metadata fall back to the time in the file name, then to the file time.
+
+## Build variants and the log
+
+`build.cmd` takes the kind of build as its argument. All of them go to `publish`, replacing what was
+there, and write their log to `%APPDATA%\TrueFrame\TrueFrame.log`.
+
+| Command | Log |
+| --- | --- |
+| `build` | Errors only, with paths masked. No debug files. The build to use every day. |
+| `build debug` | Everything: timings, slow frames, what the panels and the wrist light are doing, which photos are opened. Paths and names as they are; for investigating on your own machine. |
+| `build masked` | The same, with the names of files, folders and worlds replaced by short codes (`<path 50ddcaee.png>`), and paths in error messages removed. For a log you hand to someone else. |
+
+A masked code stays the same for the same file, so lines about one photo can still be matched.
+
+## Development
+
+```powershell
+dotnet run --project src/TrueFrame.App
+```
+
+```powershell
+dotnet test
+```
+
+A Debug build, such as the one `dotnet run` makes, logs everything like `build debug`.
+
+To look at the panels without a headset, render them to PNG files. The folder also receives
+`timings.txt` with the cost of a frame for idle, pointer, click and scroll input.
+
+```powershell
+dotnet run --project src/TrueFrame.App -- --snapshot .\snapshots
+```
+
+## How it is built
+
+The user interface is an ordinary Avalonia UI (Fluent 2 styling via FluentAvalonia) running on Avalonia's
+headless platform. Each changed frame is written into a Direct3D 11 texture that the SteamVR overlay shows
+(rewriting one texture in place avoids the flicker of `SetOverlayRaw`), and the SteamVR laser pointer is
+fed back into Avalonia as mouse input.
+
+A few things keep the panels smooth even though Avalonia renders them on the CPU:
+
+- Frames are driven by a high-resolution clock rather than a dispatcher timer, whose 15.6 ms steps
+  made the frame interval jump between 31 and 47 ms.
+- A frame is only read back and sent after the renderer reported a change.
+- Laser input goes straight to the window and is folded into one pointer move per frame; the frame is
+  rendered once, not once per event.
+- Scroll input is paid out over the following frames (inertia), and the lists bounce at their ends.
+- Thumbnails are decoded lazily for the rows on screen and cached as small JPEG files in
+  `%LOCALAPPDATA%\TrueFrame\thumbnails`.
+
+| Path | Contents |
+| --- | --- |
+| `src/TrueFrame.Core` | Photo scanning and watching, VRChat paths, settings, the log, overlay transform math |
+| `src/TrueFrame.Overlay` | SteamVR (OpenVR) session and overlay wrappers, photo texture preparation |
+| `src/TrueFrame.App` | The panels (gallery, day list, controls, photo bar, photo settings), view models, and the glue to SteamVR |
+| `scripts` | `register.cmd` and `unregister.cmd`, copied into `publish` |
+| `tests/TrueFrame.Core.Tests` | Unit tests for the core library |
+
+## Third-party software
+
+- [OpenVR SDK](https://github.com/ValveSoftware/openvr) C# bindings (BSD 3-Clause), vendored in
+  `src/TrueFrame.Overlay/Vendor/OpenVR`. `openvr_api.dll` is loaded from the installed SteamVR runtime.
+- [Avalonia](https://avaloniaui.net/), [FluentAvalonia](https://github.com/amwx/FluentAvalonia),
+  [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet), [SkiaSharp](https://github.com/mono/SkiaSharp).
+
+TrueFrame is not affiliated with VRChat Inc. or Valve Corporation.

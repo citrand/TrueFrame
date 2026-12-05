@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>TrueFrame</AssemblyName>
+    <RootNamespace>TrueFrame.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <!-- What the log holds: "minimal" (errors only), "full" (everything) or "masked" (everything, with
+       the names of files and folders masked). Chosen by build.cmd; a Debug build logs everything. -->
+  <PropertyGroup>
+    <TrueFrameLog Condition="'$(TrueFrameLog)' == '' and '$(Configuration)' == 'Debug'">full</TrueFrameLog>
+    <DefineConstants Condition="'$(TrueFrameLog)' == 'full'">$(DefineConstants);LOG_FULL</DefineConstants>
+    <DefineConstants Condition="'$(TrueFrameLog)' == 'masked'">$(DefineConstants);LOG_MASKED</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Include="..\..\scripts\register.cmd;..\..\scripts\unregister.cmd" Link="%(Filename)%(Extension)"
+             CopyToOutputDirectory="Never" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\TrueFrame.Core\TrueFrame.Core.csproj" />
+    <ProjectReference Include="..\TrueFrame.Overlay\TrueFrame.Overlay.csproj" />
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Skia" />
+    <PackageReference Include="Avalonia.Headless" />
+    <PackageReference Include="Avalonia.Fonts.Inter" />
+    <PackageReference Include="FluentAvaloniaUI" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+  </ItemGroup>
+</Project>

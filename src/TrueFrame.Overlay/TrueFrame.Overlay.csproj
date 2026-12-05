@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\TrueFrame.Core\TrueFrame.Core.csproj" />
+    <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="Vortice.Direct3D11" />
+  </ItemGroup>
+</Project>

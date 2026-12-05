@@ -1,0 +1,54 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="using:FluentAvalonia.UI.Controls"
+        xmlns:vm="using:TrueFrame.App.ViewModels"
+        x:Class="TrueFrame.App.Views.ControlsWindow"
+        x:DataType="vm:GalleryViewModel"
+        Title="TrueFrame Controls"
+        Width="560" Height="112"
+        FontSize="20"
+        Background="Transparent"
+        TransparencyLevelHint="Transparent"
+        TransparencyBackgroundFallback="Transparent">
+
+  <!-- The gallery's controls: an ornament that floats in front of the lower edge of the photo panel
+       instead of a title bar, so the controls are always in the same place and never cover photos. -->
+  <Border Classes="glass ornament" HorizontalAlignment="Center" VerticalAlignment="Center">
+    <Border Classes="well">
+      <Border.Resources>
+        <SolidColorBrush x:Key="ButtonBackground" Color="Transparent" />
+        <SolidColorBrush x:Key="ButtonBorderBrush" Color="Transparent" />
+        <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#30FFFFFF" />
+        <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="Transparent" />
+        <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#50FFFFFF" />
+        <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="Transparent" />
+        <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="Transparent" />
+        <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="Transparent" />
+        <SolidColorBrush x:Key="ToggleButtonBackground" Color="Transparent" />
+        <SolidColorBrush x:Key="ToggleButtonBorderBrush" Color="Transparent" />
+        <SolidColorBrush x:Key="ToggleButtonBackgroundPointerOver" Color="#30FFFFFF" />
+        <SolidColorBrush x:Key="ToggleButtonBorderBrushPointerOver" Color="Transparent" />
+      </Border.Resources>
+      <StackPanel Classes="halo" Orientation="Horizontal" Spacing="12">
+        <Button Command="{Binding ShowLatestCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <ui:FASymbolIcon Symbol="Image" FontSize="24" />
+            <TextBlock Text="Latest" />
+          </StackPanel>
+        </Button>
+        <Button Command="{Binding RecenterCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <ui:FASymbolIcon Symbol="Target" FontSize="24" />
+            <TextBlock Text="Recenter" />
+          </StackPanel>
+        </Button>
+        <ToggleButton IsChecked="{Binding IsSettingsOpen}">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <ui:FASymbolIcon Symbol="Settings" FontSize="24" />
+            <TextBlock Text="Settings" />
+          </StackPanel>
+        </ToggleButton>
+      </StackPanel>
+    </Border>
+  </Border>
+</Window>

@@ -1,0 +1,117 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sty="using:FluentAvalonia.Styling"
+             x:Class="TrueFrame.App.App"
+             Name="TrueFrame"
+             RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <!-- The panels follow the spatial design guidance of visionOS and HoloLens rather than that of a
+         desktop window. Each panel is a thin, light sheet of "glass" that lets the world show through,
+         so it does not wall off the view. An overlay cannot blur what is behind it and light text needs
+         something dark behind it, so text and icons carry a soft, dark halo of their own (the "halo"
+         class) instead of sitting on a dark plate: the glass stays light and open. -->
+    <SolidColorBrush x:Key="GlassBrush" Color="#30FFFFFF" />
+    <SolidColorBrush x:Key="OrnamentBrush" Color="#8C20242C" />
+    <SolidColorBrush x:Key="GlassEdgeBrush" Color="#8CFFFFFF" />
+    <SolidColorBrush x:Key="WellThickBrush" Color="#F01B1D23" />
+    <SolidColorBrush x:Key="HoverFillBrush" Color="#26FFFFFF" />
+    <SolidColorBrush x:Key="SelectedFillBrush" Color="#40FFFFFF" />
+    <SolidColorBrush x:Key="PrimaryTextBrush" Color="#F2F2F4" />
+    <!-- Scroll bars: light on the glass, with no track of their own. -->
+    <SolidColorBrush x:Key="ScrollBarBackground" Color="Transparent" />
+    <SolidColorBrush x:Key="ScrollBarBackgroundPointerOver" Color="Transparent" />
+    <SolidColorBrush x:Key="ScrollBarBackgroundDisabled" Color="Transparent" />
+    <SolidColorBrush x:Key="ScrollBarTrackFill" Color="#18FFFFFF" />
+    <SolidColorBrush x:Key="ScrollBarTrackFillPointerOver" Color="#18FFFFFF" />
+    <SolidColorBrush x:Key="ScrollBarTrackFillDisabled" Color="Transparent" />
+    <SolidColorBrush x:Key="ScrollBarTrackStroke" Color="Transparent" />
+    <SolidColorBrush x:Key="ScrollBarTrackStrokePointerOver" Color="Transparent" />
+    <SolidColorBrush x:Key="ScrollBarTrackStrokeDisabled" Color="Transparent" />
+    <SolidColorBrush x:Key="ScrollBarThumbFill" Color="#C8FFFFFF" />
+    <SolidColorBrush x:Key="ScrollBarThumbFillPointerOver" Color="#F0FFFFFF" />
+    <SolidColorBrush x:Key="ScrollBarThumbFillPressed" Color="#FFFFFFFF" />
+    <SolidColorBrush x:Key="ScrollBarThumbFillDisabled" Color="#40FFFFFF" />
+    <SolidColorBrush x:Key="ScrollBarPanningThumbBackground" Color="#C8FFFFFF" />
+    <SolidColorBrush x:Key="ScrollBarPanningThumbBackgroundDisabled" Color="#40FFFFFF" />
+    <SolidColorBrush x:Key="ScrollBarButtonBackground" Color="Transparent" />
+    <SolidColorBrush x:Key="ScrollBarButtonBackgroundPointerOver" Color="#30FFFFFF" />
+    <SolidColorBrush x:Key="ScrollBarButtonBackgroundPressed" Color="#50FFFFFF" />
+    <SolidColorBrush x:Key="ScrollBarButtonBackgroundDisabled" Color="Transparent" />
+    <SolidColorBrush x:Key="ScrollBarButtonArrowForeground" Color="#C8FFFFFF" />
+    <SolidColorBrush x:Key="ScrollBarButtonArrowForegroundPointerOver" Color="#FFFFFFFF" />
+    <SolidColorBrush x:Key="ScrollBarButtonArrowForegroundPressed" Color="#FFFFFFFF" />
+    <SolidColorBrush x:Key="SecondaryTextBrush" Color="#E0FFFFFF" />
+  </Application.Resources>
+
+  <Application.Styles>
+    <!-- The UI is only ever shown inside VR, so it does not follow the Windows theme. -->
+    <sty:FluentAvaloniaTheme PreferSystemTheme="False" PreferUserAccentColor="False" CustomAccentColor="#0F6CBD" />
+
+    <!-- The Fluent theme shrinks a pressed button slightly, which looks like a jump in VR. -->
+    <Style Selector="Button:pressed, ToggleButton:pressed">
+      <Setter Property="RenderTransform" Value="none" />
+    </Style>
+    <Style Selector="Button">
+      <!-- React when the trigger is pulled; waiting for the release feels sluggish with a laser. -->
+      <Setter Property="ClickMode" Value="Press" />
+      <Setter Property="MinHeight" Value="56" />
+      <Setter Property="Padding" Value="20,10" />
+      <Setter Property="FontSize" Value="20" />
+      <Setter Property="CornerRadius" Value="14" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="ToggleButton">
+      <Setter Property="CornerRadius" Value="14" />
+    </Style>
+    <Style Selector="TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
+    </Style>
+    <Style Selector="TextBlock.title">
+      <Setter Property="FontSize" Value="24" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.caption">
+      <Setter Property="FontSize" Value="17" />
+      <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <!-- A sheet of glass floating in space, the area inside it that carries the content, and the halo
+         around text and icons. One effect on a container covers everything in it. -->
+    <Style Selector="Border.glass">
+      <Setter Property="Background" Value="{StaticResource GlassBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource GlassEdgeBrush}" />
+      <Setter Property="BorderThickness" Value="1.5" />
+      <Setter Property="CornerRadius" Value="40" />
+      <Setter Property="Padding" Value="10" />
+    </Style>
+    <Style Selector="Border.well">
+      <Setter Property="CornerRadius" Value="30" />
+      <Setter Property="ClipToBounds" Value="True" />
+    </Style>
+    <Style Selector=":is(Visual).halo">
+      <Setter Property="Effect" Value="drop-shadow(0 1 12 #FF000000)" />
+    </Style>
+
+    <!-- An ornament: a small capsule of controls that floats in front of the edge of a panel. Its
+         buttons have no outline of their own until the laser is on them. -->
+    <Style Selector="Border.ornament">
+      <!-- Denser than the panels: the controls are in front and must read against anything. -->
+      <Setter Property="Background" Value="{StaticResource OrnamentBrush}" />
+      <Setter Property="CornerRadius" Value="48" />
+      <Setter Property="Padding" Value="8" />
+    </Style>
+    <Style Selector="Border.ornament > Border.well">
+      <Setter Property="CornerRadius" Value="40" />
+      <Setter Property="Padding" Value="10" />
+    </Style>
+    <Style Selector="Border.ornament Button, Border.ornament ToggleButton">
+      <Setter Property="CornerRadius" Value="30" />
+      <Setter Property="MinHeight" Value="60" />
+      <Setter Property="MinWidth" Value="60" />
+      <Setter Property="Padding" Value="22,10" />
+      <Setter Property="FontSize" Value="20" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+    </Style>
+  </Application.Styles>
+</Application>

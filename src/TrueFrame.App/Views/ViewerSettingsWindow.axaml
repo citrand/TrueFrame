@@ -1,0 +1,73 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:TrueFrame.App.ViewModels"
+        x:Class="TrueFrame.App.Views.ViewerSettingsWindow"
+        x:DataType="vm:GalleryViewModel"
+        Title="TrueFrame Photo Settings"
+        Width="560" Height="640"
+        FontSize="20"
+        Background="Transparent"
+        TransparencyLevelHint="Transparent"
+        TransparencyBackgroundFallback="Transparent">
+
+  <!-- The settings of the enlarged photo. The panel opens next to the photo, so every change can be
+       judged on the photo itself while the laser is still on the slider. -->
+  <Window.Styles>
+    <Style Selector="Slider">
+      <Setter Property="MinHeight" Value="48" />
+    </Style>
+  </Window.Styles>
+
+  <Border Classes="glass" Background="{StaticResource WellThickBrush}" CornerRadius="34" Padding="30,22">
+    <StackPanel Spacing="6">
+      <TextBlock Classes="title" Text="Photo" Margin="0,0,0,4" />
+
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Text="Size" />
+        <TextBlock Grid.Column="1" Classes="caption"
+                   Text="{Binding ViewerSizeMeters, StringFormat='{}{0:0.0} m'}" />
+      </Grid>
+      <Slider Minimum="0.5" Maximum="4" Value="{Binding ViewerSizeMeters}"
+              TickFrequency="0.1" IsSnapToTickEnabled="True" />
+
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Text="Distance in front of the gallery" />
+        <TextBlock Grid.Column="1" Classes="caption"
+                   Text="{Binding ViewerDistanceMeters, StringFormat='{}{0:0.00} m'}" />
+      </Grid>
+      <Slider Minimum="0.15" Maximum="1.5" Value="{Binding ViewerDistanceMeters}"
+              TickFrequency="0.05" IsSnapToTickEnabled="True" />
+
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Text="Height (relative to your eyes)" />
+        <TextBlock Grid.Column="1" Classes="caption"
+                   Text="{Binding ViewerHeightMeters, StringFormat='{}{0:+0.00;-0.00;0.00} m'}" />
+      </Grid>
+      <Slider Minimum="-1" Maximum="1" Value="{Binding ViewerHeightMeters}"
+              TickFrequency="0.05" IsSnapToTickEnabled="True" />
+
+      <TextBlock Classes="title" Text="Surroundings" Margin="0,10,0,4" />
+
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Text="Soft dark frame around the photo" />
+        <TextBlock Grid.Column="1" Classes="caption"
+                   Text="{Binding ViewerFrameMeters, StringFormat='{}{0:0.00} m'}" />
+      </Grid>
+      <Slider Minimum="0" Maximum="2" Value="{Binding ViewerFrameMeters}"
+              TickFrequency="0.05" IsSnapToTickEnabled="True"
+              IsEnabled="{Binding !ViewerDimEverything}" />
+
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Text="Darkness" />
+        <TextBlock Grid.Column="1" Classes="caption"
+                   Text="{Binding ViewerFrameDarkness, StringFormat='{}{0:0%}'}" />
+      </Grid>
+      <Slider Minimum="0.1" Maximum="1" Value="{Binding ViewerFrameDarkness}"
+              TickFrequency="0.05" IsSnapToTickEnabled="True" />
+
+      <ToggleSwitch IsChecked="{Binding ViewerDimEverything}" FontSize="20"
+                    OnContent="Darken the whole view"
+                    OffContent="Darken the whole view" />
+    </StackPanel>
+  </Border>
+</Window>

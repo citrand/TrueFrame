@@ -1,0 +1,54 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="using:FluentAvalonia.UI.Controls"
+        xmlns:vm="using:TrueFrame.App.ViewModels"
+        x:Class="TrueFrame.App.Views.DayListWindow"
+        x:DataType="vm:GalleryViewModel"
+        Title="TrueFrame Days"
+        Width="300" Height="900"
+        FontSize="20"
+        Background="Transparent"
+        TransparencyLevelHint="Transparent"
+        TransparencyBackgroundFallback="Transparent">
+
+  <!-- The list of days. It is its own panel, floating beside the photos and a little in front of them,
+       like the tab bar of a visionOS window. -->
+  <Window.Styles>
+    <!-- Days: a capsule that fills in under the laser and stays filled for the day on screen. -->
+    <Style Selector="Border.day">
+      <Setter Property="Height" Value="76" />
+      <Setter Property="Padding" Value="20,8" />
+      <Setter Property="CornerRadius" Value="20" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.day:pointerover">
+      <Setter Property="Background" Value="{StaticResource HoverFillBrush}" />
+    </Style>
+    <Style Selector="Border.day.selected">
+      <Setter Property="Background" Value="{StaticResource SelectedFillBrush}" />
+    </Style>
+  </Window.Styles>
+
+  <Border Classes="glass">
+    <Border Classes="well" Padding="8,14,2,14">
+      <!-- Plain borders in a repeater, like the thumbnails: themed list box items made scrolling stutter. -->
+      <ScrollViewer x:Name="DayList" HorizontalScrollBarVisibility="Disabled" AllowAutoHide="False">
+        <ui:FAItemsRepeater Classes="halo" ItemsSource="{Binding Days}" Margin="0,0,16,0">
+          <ui:FAItemsRepeater.Layout>
+            <ui:FAStackLayout Spacing="8" />
+          </ui:FAItemsRepeater.Layout>
+          <ui:FAItemsRepeater.ItemTemplate>
+            <DataTemplate x:DataType="vm:DayGroupViewModel">
+              <Border Classes="day" Classes.selected="{Binding IsSelected}" PointerPressed="OnDayPressed">
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="{Binding ListTitle}" FontWeight="SemiBold" />
+                  <TextBlock Classes="caption" Text="{Binding CountText}" />
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ui:FAItemsRepeater.ItemTemplate>
+        </ui:FAItemsRepeater>
+      </ScrollViewer>
+    </Border>
+  </Border>
+</Window>
