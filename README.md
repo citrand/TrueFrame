@@ -158,7 +158,10 @@ A few things keep the panels smooth even though Avalonia renders them on the CPU
 - [OpenVR SDK](https://github.com/ValveSoftware/openvr) C# bindings (BSD 3-Clause), vendored in
   `src/TrueFrame.Overlay/Vendor/OpenVR`. `openvr_api.dll` is loaded from the installed SteamVR runtime.
 - [Avalonia](https://avaloniaui.net/), [FluentAvalonia](https://github.com/amwx/FluentAvalonia),
-  [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet), [SkiaSharp](https://github.com/mono/SkiaSharp).
+  [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet), [SkiaSharp](https://github.com/mono/SkiaSharp),
+  [Vortice.Windows](https://github.com/amerkoleci/Vortice.Windows) (all MIT).
+- The [Inter](https://rsms.me/inter/) typeface (SIL Open Font License 1.1), which comes with Avalonia and is
+  part of a build.
 
 TrueFrame is not affiliated with VRChat Inc. or Valve Corporation.
 
