@@ -6,4 +6,6 @@ namespace TrueFrame.Core.Photos;
 /// <param name="Width">Pixel width, if it is known.</param>
 /// <param name="Height">Pixel height, if it is known.</param>
 /// <param name="World">Name of the VRChat world the photo was taken in, if the file records it.</param>
-public sealed record PhotoInfo(string Path, DateTime TakenAt, int? Width = null, int? Height = null, string? World = null);
+/// <param name="CloudOnly">The file was online only when it was found, so nothing was read from it.</param>
+public sealed record PhotoInfo(
+    string Path, DateTime TakenAt, int? Width = null, int? Height = null, string? World = null, bool CloudOnly = false);

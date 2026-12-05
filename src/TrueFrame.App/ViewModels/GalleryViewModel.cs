@@ -366,6 +366,8 @@ public partial class GalleryViewModel : ObservableObject, IDisposable
 
         List<PhotoInfo> photos;
         List<string> folderNames = [];
+        var scanTime = System.Diagnostics.Stopwatch.StartNew();
+        Log.Info($"Reading the photo folder {Log.Path(folder)}");
         try
         {
             photos = await Task.Run(() => PhotoScanner.Scan(folder, excluded));
@@ -377,7 +379,9 @@ public partial class GalleryViewModel : ObservableObject, IDisposable
             photos = [];
         }
 
-        Log.Info($"Photo folder {Log.Path(folder)}: {photos.Count} photos, skipping {string.Join(", ", excluded.Select(Log.Name))}");
+        Log.Info(
+            $"Photo folder {Log.Path(folder)}: {photos.Count} photos, {photos.Count(p => p.CloudOnly)} of them online only, "
+            + $"read in {scanTime.ElapsedMilliseconds} ms, skipping {string.Join(", ", excluded.Select(Log.Name))}");
 
         if (version != _scanVersion || _disposed)
         {

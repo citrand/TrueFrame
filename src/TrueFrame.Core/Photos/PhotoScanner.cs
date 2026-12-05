@@ -1,3 +1,5 @@
+using System.IO.Enumeration;
+
 namespace TrueFrame.Core.Photos;
 
 /// <summary>Finds photos below a root folder.</summary>
@@ -40,12 +42,14 @@ public static class PhotoScanner
     /// Describes a photo from the metadata inside the file. Edited copies can lack that metadata; for
     /// those the time and size VRChat puts into the file name are used, and failing that the file time.
     /// </summary>
-    public static PhotoInfo Describe(string path)
+    public static PhotoInfo Describe(string path) => Describe(path, IsCloudOnly(path));
+
+    private static PhotoInfo Describe(string path, bool cloudOnly)
     {
         // Reading a file that a cloud drive such as OneDrive keeps online only makes Windows download
         // it. A scan would fetch the whole library that way, one file after the other, so such a file
         // is described from its name and time alone.
-        var metadata = IsCloudOnly(path) ? PhotoMetadata.Empty : PhotoMetadata.Read(path);
+        var metadata = cloudOnly ? PhotoMetadata.Empty : PhotoMetadata.Read(path);
         var name = Path.GetFileName(path);
 
         var takenAt = metadata.TakenAt
@@ -58,21 +62,37 @@ public static class PhotoScanner
             height = h;
         }
 
-        return new PhotoInfo(path, takenAt, width, height, metadata.World);
+        return new PhotoInfo(path, takenAt, width, height, metadata.World, cloudOnly);
     }
 
     // FILE_ATTRIBUTE_OFFLINE, FILE_ATTRIBUTE_RECALL_ON_OPEN and FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS.
     private const FileAttributes CloudOnlyAttributes =
         FileAttributes.Offline | (FileAttributes)0x40000 | (FileAttributes)0x400000;
 
-    /// <summary>Whether the content of the file is not on this computer and would be downloaded when read.</summary>
+    private static bool IsCloudOnly(FileAttributes attributes) => (attributes & CloudOnlyAttributes) != 0;
+
+    /// <summary>
+    /// Whether the content of the file is not on this computer and would be downloaded when read.
+    /// The attributes are taken from the listing of the folder, like the scan does: Windows reports
+    /// some of them only there, not when a single file is asked about.
+    /// </summary>
     public static bool IsCloudOnly(string path)
     {
         try
         {
-            return (File.GetAttributes(path) & CloudOnlyAttributes) != 0;
+            if (Path.GetDirectoryName(path) is not { Length: > 0 } folder)
+            {
+                return false;
+            }
+
+            foreach (var file in new DirectoryInfo(folder).EnumerateFiles(Path.GetFileName(path)))
+            {
+                return IsCloudOnly(file.Attributes);
+            }
+
+            return false;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
             return false;
         }
@@ -130,11 +150,20 @@ public static class PhotoScanner
             AttributesToSkip = FileAttributes.Hidden | FileAttributes.System,
         };
 
-        foreach (var file in Directory.EnumerateFiles(root, "*", options))
+        // The listing itself says which files are online only, without asking about each file again.
+        var files = new FileSystemEnumerable<(string Path, FileAttributes Attributes)>(
+            root,
+            static (ref FileSystemEntry entry) => (entry.ToFullPath(), entry.Attributes),
+            options)
+        {
+            ShouldIncludePredicate = static (ref FileSystemEntry entry) => !entry.IsDirectory,
+        };
+
+        foreach (var (file, attributes) in files)
         {
             if (IsPhotoFile(file) && !IsExcluded(root, file, excludedFolderNames))
             {
-                result.Add(Describe(file));
+                result.Add(Describe(file, IsCloudOnly(attributes)));
             }
         }
 

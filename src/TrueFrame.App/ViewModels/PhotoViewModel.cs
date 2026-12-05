@@ -38,7 +38,7 @@ public partial class PhotoViewModel(PhotoInfo info, Action<PhotoViewModel> selec
 
     /// <summary>The file is kept online only (OneDrive and the like): reading it downloads it first.</summary>
     [ObservableProperty]
-    public partial bool IsCloudOnly { get; set; }
+    public partial bool IsCloudOnly { get; set; } = info.CloudOnly;
 
     /// <summary>Loaded on first access, so only thumbnails that are scrolled into view cost anything.</summary>
     public Bitmap? Thumbnail
