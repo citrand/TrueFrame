@@ -161,3 +161,8 @@ A few things keep the panels smooth even though Avalonia renders them on the CPU
   [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet), [SkiaSharp](https://github.com/mono/SkiaSharp).
 
 TrueFrame is not affiliated with VRChat Inc. or Valve Corporation.
+
+## License
+
+TrueFrame is released under the [MIT License](LICENSE). The vendored OpenVR bindings keep their own
+license (BSD 3-Clause), found next to them.
