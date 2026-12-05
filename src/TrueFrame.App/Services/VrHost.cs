@@ -73,8 +73,17 @@ internal sealed class VrHost : IDisposable
     /// <summary>How far outside the panels a controller may point and still count as pointing at them.</summary>
     private const float PointingMarginMeters = 0.35f;
 
-    /// <summary>How long the laser stays after the controllers stopped pointing at the panels.</summary>
-    private const long LaserHoldMilliseconds = 400;
+    /// <summary>The beam on the controller: where it starts and how long it is at most.</summary>
+    private const float BeamStartMeters = 0.03f;
+    private const float BeamLengthMeters = 0.6f;
+
+    /// <summary>Width of the dot per meter of distance, and how far it floats in front of its panel.</summary>
+    private const float DotMetersPerMeter = 0.008f;
+    private const float DotAboveMeters = 0.004f;
+
+    /// <summary>Scrolling at full tilt of the thumbstick, in the units a panel takes, and the tilt that counts as none.</summary>
+    private const float ScrollUnitsPerSecond = 20f;
+    private const float StickDeadZone = 0.2f;
 
     private static readonly TimeSpan WaitForSteamVr = TimeSpan.FromMinutes(10);
 
@@ -109,21 +118,19 @@ internal sealed class VrHost : IDisposable
     private VrOverlay? _wristOverlay;
     private uint? _wristDevice;
     private bool _shown; // Hidden until asked for with the wrist light.
-    private long _pointedAtUntil;
     private VrOverlay? _frameOverlay;
     private float[]? _framePose;
     private float[]? _dimPose;
     private (float Width, float Height, float Margin, float Darkness) _frameShape;
     private float _galleryHeight;
-    private bool _laserOn;
-    private int _galleryInputsSeen;
+    private VrOverlay? _dotOverlay;
+    private VrOverlay? _beamOverlay;
 
     /// <summary>
-    /// The way each controller's laser leaves it, in the controller's own axes (left, right). SteamVR
-    /// does not tell; the laser points well below the axis of the controller's pose (about 38 degrees
-    /// on the controllers this was measured with). It starts from that, or from what an earlier
-    /// session learned, and is corrected from where the SteamVR laser actually lands, because the
-    /// angle differs from one kind of controller to the next.
+    /// The way each controller points, in the controller's own axes (left, right): well below the
+    /// axis of the controller's pose, about 38 degrees, which is where the laser of SteamVR leaves
+    /// the controllers this was measured with. An earlier version learned it for the controllers in
+    /// use from where that laser landed; what it saved in the settings is still used.
     /// </summary>
     private readonly float[][] _laserDirection = [[0, -0.61f, -0.79f], [0, -0.61f, -0.79f]];
     private VrOverlay? _viewerOverlay;
@@ -283,6 +290,8 @@ internal sealed class VrHost : IDisposable
                 }
             }
 
+            UpdatePointer(galleryVisible);
+            Mark("pointer");
             foreach (var part in _room)
             {
                 if (!ReferenceEquals(part.Panel, _gallery))
@@ -328,8 +337,6 @@ internal sealed class VrHost : IDisposable
             }
 
             Mark("enlarged photo");
-            UpdateLaser(galleryVisible, showViewer);
-            Mark("laser");
             // Around the photo: either a soft frame, or the whole view darkened.
             var dim = showViewer && _viewModel.ViewerDimEverything;
             if (dim)
@@ -503,7 +510,6 @@ internal sealed class VrHost : IDisposable
             {
                 part.Overlay = session.CreateOverlay(part.Key, part.Name);
                 part.Overlay.SetWidthMeters((float)part.Panel.Window.Width * MetersPerPixel);
-                part.Overlay.EnableLaserInput();
                 part.Overlay.SetSortOrder(part.SortOrder);
                 part.Pose = null;
             }
@@ -532,20 +538,27 @@ internal sealed class VrHost : IDisposable
             _frameShape = default;
 
             _viewerOverlay = session.CreateOverlay("trueframe.viewer", "TrueFrame Viewer");
-            _viewerOverlay.EnableLaserInput(); // Absorbs the laser so it does not click thumbnails behind the photo.
             _viewerOverlay.SetSortOrder(4);
             _viewerOverlay.Mipmaps = true; // A full-size photo is far larger than it appears in the headset.
 
             _toolbarOverlay = session.CreateOverlay("trueframe.toolbar", "TrueFrame Viewer Controls");
             _toolbarOverlay.SetWidthMeters(ToolbarWidthMeters);
-            _toolbarOverlay.EnableLaserInput();
             _toolbarOverlay.SetSortOrder(5);
 
             _viewerSettingsOverlay = session.CreateOverlay("trueframe.viewersettings", "TrueFrame Photo Settings");
             _viewerSettingsOverlay.SetWidthMeters((float)_viewerSettings.Window.Width * PanelMetersPerPixel);
-            _viewerSettingsOverlay.EnableLaserInput();
             _viewerSettingsOverlay.SetSortOrder(6);
             _viewerSettingsPose = null;
+
+            // The pointer: a dot on the panel pointed at and a short beam on the controller.
+            _dotOverlay = session.CreateOverlay("trueframe.pointer", "TrueFrame Pointer");
+            _dotOverlay.CopyPixels = true;
+            _dotOverlay.SetSortOrder(9);
+            _dotLook = null;
+            _beamOverlay = session.CreateOverlay("trueframe.beam", "TrueFrame Pointer Beam");
+            _beamOverlay.CopyPixels = true;
+            _beamOverlay.SetPixels(PhotoTexture.PointerBeam());
+            _beamOverlay.SetSortOrder(9);
         }
         catch (InvalidOperationException ex)
         {
@@ -586,6 +599,12 @@ internal sealed class VrHost : IDisposable
 
     private void ForgetOverlays()
     {
+        // The windows live on: leave none of them with a held button or a highlighted control.
+        ReleasePointer();
+        _hoverPanel?.Feed(new OverlayInput(OverlayInputKind.Leave, 0, 0));
+        _hoverPanel = null;
+        _pointerHand = -1;
+
         foreach (var part in _room)
         {
             part.Panel.Overlay = null;
@@ -595,7 +614,7 @@ internal sealed class VrHost : IDisposable
 
         _toolbar.Overlay = null;
         _viewerSettings.Overlay = null;
-        _viewerOverlay = _toolbarOverlay = _wristOverlay = _frameOverlay = _dimOverlay = _viewerSettingsOverlay = null;
+        _viewerOverlay = _toolbarOverlay = _wristOverlay = _frameOverlay = _dimOverlay = _viewerSettingsOverlay = _dotOverlay = _beamOverlay = null;
     }
 
     /// <summary>
@@ -699,143 +718,290 @@ internal sealed class VrHost : IDisposable
         }
     }
 
-    /// <summary>
-    /// Turns the SteamVR laser on while a controller points at the panels and off again when both
-    /// point elsewhere. While it is on, SteamVR sends the controllers to the panels instead of the
-    /// game; having it on all the time would lock the user out of the game while the gallery is shown.
-    /// </summary>
-    private void UpdateLaser(bool galleryVisible, bool viewerVisible)
+    /// <summary>Something a controller can point at: an overlay, the window on it (none for the photo) and where it is.</summary>
+    private readonly record struct PointerTarget(VrOverlay Overlay, VrPanel? Panel, float[] Pose);
+
+    /// <summary>What one hand is doing in this tick.</summary>
+    private struct PointerHand
     {
-        var now = Environment.TickCount64;
-        string? reason = null;
-        if (galleryVisible && _galleryPose is { } gallery)
-        {
-            float[]?[] poses = [null, null];
-            for (var hand = 0; hand < 2; hand++)
-            {
-                if (_session!.GetControllerIndex(left: hand == 0) is not { } device || _session.GetDevicePose(device) is not { } pose)
-                {
-                    continue;
-                }
-
-                poses[hand] = pose;
-                var hit = OverlayTransforms.TryPointAt(pose, _laserDirection[hand], gallery, out var x, out var y)
-                    && Math.Abs(x) < CanvasWidthMeters / 2 + PointingMarginMeters
-                    && Math.Abs(y) < CanvasHeightPixels * MetersPerPixel / 2 + PointingMarginMeters;
-                if (!hit && viewerVisible && _viewerPose is { } viewer)
-                {
-                    // The enlarged photo with its bar below.
-                    var below = ToolbarGapMeters + ToolbarWidthMeters / _toolbar.Aspect;
-                    hit = OverlayTransforms.TryPointAt(pose, _laserDirection[hand], viewer, out x, out y)
-                        && Math.Abs(x) < Math.Max(_viewerOverlay!.WidthMeters, ToolbarWidthMeters) / 2 + PointingMarginMeters
-                        && y < _viewerOverlay.HeightMeters / 2 + PointingMarginMeters
-                        && y > -_viewerOverlay.HeightMeters / 2 - below - PointingMarginMeters;
-                }
-
-                if (hit)
-                {
-                    reason = hand == 0 ? "left controller points at it" : "right controller points at it";
-                }
-            }
-
-            // Once the laser is out, SteamVR knows best whether it is on a panel: the estimate above
-            // must not take the laser away in the middle of a click or a scroll.
-            if (_laserOn && (_room.Any(part => part.Overlay!.IsHovered) || _viewerOverlay!.IsHovered || _toolbarOverlay!.IsHovered || _viewerSettingsOverlay!.IsHovered))
-            {
-                reason ??= "laser is on a panel";
-            }
-
-            if (_wristReached)
-            {
-                // A hand reaching for the wrist light often points at a panel on the way. The laser
-                // would take its trigger, so it goes away at once.
-                reason = null;
-                _pointedAtUntil = 0;
-            }
-            else if (reason is not null)
-            {
-                _pointedAtUntil = now + LaserHoldMilliseconds;
-            }
-
-            CalibrateLaser(poses);
-        }
-        else
-        {
-            _pointedAtUntil = 0;
-        }
-
-        var on = now < _pointedAtUntil;
-        if (on != _laserOn)
-        {
-            _laserOn = on;
-            _room[0].Overlay!.SetInteractive(on);
-            LogLaser(on ? $"laser on: {reason}" : "laser off");
-            if (!on)
-            {
-                _viewModel.RememberLaserDirections([.. _laserDirection.SelectMany(d => d.Select(v => Math.Round((double)v, 3)))]);
-            }
-        }
+        public float[]? Pose;
+        public uint Device;
+        public ControllerInput Input;
+        public bool Pulled; // The trigger went down in this tick.
+        public int Target; // Index of the nearest panel the hand points at, or -1.
+        public float X;
+        public float Y;
+        public float Distance;
+        public bool Near; // Points at the gallery or close past its edge.
     }
 
+    private readonly List<PointerTarget> _targets = [];
+    private readonly PointerHand[] _hands = new PointerHand[2];
+    private readonly bool[] _triggerWas = new bool[2];
+    private int _pointerHand = -1;
+    private VrPanel? _hoverPanel;
+    private VrOverlay? _pressOverlay;
+    private VrPanel? _pressPanel;
+    private (float X, float Y) _fedPoint = (float.NaN, float.NaN);
+    private bool? _dotLook;
+    private long _pointerStamp;
+
     /// <summary>
-    /// Learns the direction of a controller's laser from a spot where the SteamVR laser has just landed
-    /// on the photo panel, so that pointing at the panels is recognised where the user really aims.
+    /// The pointer: TrueFrame's own, not the laser of SteamVR. SteamVR's laser takes the controllers
+    /// away from the game while it is out, which VRChat treats like an open system menu and marks the
+    /// user as away. Here the controllers are only read. Where one points at a panel a dot shows, a
+    /// short beam leaves the controller, the trigger clicks and the thumbstick scrolls; the game
+    /// keeps receiving the controllers all the while.
     /// </summary>
-    private void CalibrateLaser(float[]?[] poses)
+    private void UpdatePointer(bool galleryVisible)
     {
-        var inputs = _gallery.Inputs;
-        if (inputs == _galleryInputsSeen || _room[0].Pose is not { } panel || !_room[0].Overlay!.IsHovered)
+        var session = _session!;
+        var stamp = System.Diagnostics.Stopwatch.GetTimestamp();
+        var elapsed = (float)Math.Clamp(System.Diagnostics.Stopwatch.GetElapsedTime(_pointerStamp, stamp).TotalSeconds, 0, 0.1);
+        _pointerStamp = stamp;
+
+        _targets.Clear();
+        if (galleryVisible)
         {
-            _galleryInputsSeen = inputs;
-            return;
+            foreach (var part in _room)
+            {
+                if (part.Pose is { } pose)
+                {
+                    _targets.Add(new PointerTarget(part.Overlay!, part.Panel, pose));
+                }
+            }
+
+            if (_viewerWasVisible)
+            {
+                // The photo itself takes the pointer, so that it does not click thumbnails behind it.
+                if (_viewerPose is { } photo)
+                {
+                    _targets.Add(new PointerTarget(_viewerOverlay!, null, photo));
+                }
+
+                if (_toolbarPose is { } bar)
+                {
+                    _targets.Add(new PointerTarget(_toolbarOverlay!, _toolbar, bar));
+                }
+
+                if (_viewModel.IsViewerSettingsOpen && _viewerSettingsPose is { } settings)
+                {
+                    _targets.Add(new PointerTarget(_viewerSettingsOverlay!, _viewerSettings, settings));
+                }
+            }
         }
 
-        _galleryInputsSeen = inputs;
-        var window = _gallery.Window;
-        var spot = OverlayTransforms.Translated(
-            panel,
-            (float)(_gallery.LastPoint.X - window.Width / 2) * MetersPerPixel,
-            (float)(window.Height / 2 - _gallery.LastPoint.Y) * MetersPerPixel,
-            0);
-
-        // The laser belongs to the controller whose known direction fits the spot best. It only
-        // counts when it fits well (within about 25 degrees) and clearly better than the other hand:
-        // taking the other hand's laser for this one would teach it a direction that is far off.
-        var best = -1;
-        var bestFit = 0.90f;
-        var otherFit = -1f;
-        float[]? bestDirection = null;
         for (var hand = 0; hand < 2; hand++)
         {
-            if (poses[hand] is not { } pose)
+            ref var state = ref _hands[hand];
+            state = new PointerHand { Target = -1 };
+            if (session.GetControllerIndex(left: hand == 0) is not { } device
+                || session.GetDevicePose(device) is not { } pose
+                || session.GetControllerInput(device) is not { } input)
+            {
+                // Counts as held, so that a controller coming back with its trigger down does not click.
+                _triggerWas[hand] = true;
+                continue;
+            }
+
+            state.Device = device;
+            state.Input = input;
+            state.Pulled = input.Trigger && !_triggerWas[hand];
+            _triggerWas[hand] = input.Trigger;
+
+            // A hand reaching for the wrist light often points at a panel on the way, and its trigger
+            // is meant for the light.
+            if (_targets.Count == 0 || (hand == 1 && _wristReached))
             {
                 continue;
             }
 
-            var direction = OverlayTransforms.DirectionTo(pose, spot);
-            var known = _laserDirection[hand];
-            var fit = direction[0] * known[0] + direction[1] * known[1] + direction[2] * known[2];
-            if (fit > bestFit)
+            state.Pose = pose;
+            var nearest = float.MaxValue;
+            for (var i = 0; i < _targets.Count; i++)
             {
-                otherFit = best < 0 ? otherFit : bestFit;
-                (best, bestFit, bestDirection) = (hand, fit, direction);
+                var target = _targets[i];
+                if (OverlayTransforms.TryPointAt(pose, _laserDirection[hand], target.Pose, out var x, out var y, out var distance)
+                    && distance < nearest
+                    && Math.Abs(x) <= target.Overlay.WidthMeters / 2
+                    && Math.Abs(y) <= HeightOf(target) / 2)
+                {
+                    (nearest, state.Target, state.X, state.Y, state.Distance) = (distance, i, x, y, distance);
+                }
+            }
+
+            state.Near = state.Target >= 0
+                || (_galleryPose is { } gallery
+                    && OverlayTransforms.TryPointAt(pose, _laserDirection[hand], gallery, out var gx, out var gy)
+                    && Math.Abs(gx) < CanvasWidthMeters / 2 + PointingMarginMeters
+                    && Math.Abs(gy) < CanvasHeightPixels * MetersPerPixel / 2 + PointingMarginMeters);
+        }
+
+        // Which hand has the pointer. A hand that holds something keeps it; otherwise the one that
+        // just pulled its trigger on a panel, then the one that had it, then whichever points at one.
+        var active = -1;
+        if (_pressOverlay is not null)
+        {
+            var holding = _pointerHand >= 0 && _hands[_pointerHand].Pose is not null && _hands[_pointerHand].Input.Trigger
+                && _targets.Any(target => ReferenceEquals(target.Overlay, _pressOverlay));
+            if (holding)
+            {
+                active = _pointerHand;
             }
             else
             {
-                otherFit = Math.Max(otherFit, fit);
+                ReleasePointer();
             }
         }
 
-        if (best < 0 || otherFit > bestFit - 0.02f)
+        if (active < 0)
         {
-            return;
+            var first = _pointerHand == 0 ? 0 : 1;
+            ReadOnlySpan<int> order = [first, 1 - first];
+            foreach (var hand in order)
+            {
+                if (_hands[hand].Target >= 0 && _hands[hand].Pulled)
+                {
+                    active = hand;
+                    break;
+                }
+            }
+
+            foreach (var hand in order)
+            {
+                if (active < 0 && _hands[hand].Target >= 0)
+                {
+                    active = hand;
+                }
+            }
+
+            foreach (var hand in order)
+            {
+                if (active < 0 && _hands[hand].Near)
+                {
+                    active = hand;
+                }
+            }
         }
 
-        var learned = _laserDirection[best];
-        float x = learned[0] * 0.9f + bestDirection![0] * 0.1f, y = learned[1] * 0.9f + bestDirection[1] * 0.1f, z = learned[2] * 0.9f + bestDirection[2] * 0.1f;
-        var length = MathF.Sqrt(x * x + y * y + z * z);
-        _laserDirection[best] = [x / length, y / length, z / length];
+        if (active != _pointerHand)
+        {
+            _pointerHand = active;
+            LogLaser(active < 0 ? "pointer off" : $"pointer on: {(active == 0 ? "left" : "right")} hand");
+        }
+
+        // Where the pointer is, and on what.
+        PointerTarget? on = null;
+        float spotX = 0, spotY = 0, spotDistance = 0;
+        if (active >= 0)
+        {
+            ref var state = ref _hands[active];
+            if (_pressOverlay is not null)
+            {
+                // A held trigger stays with its panel, also past its edge: a slider is dragged that way.
+                on = _targets.First(target => ReferenceEquals(target.Overlay, _pressOverlay));
+                if (OverlayTransforms.TryPointAt(state.Pose!, _laserDirection[active], on.Value.Pose, out var x, out var y, out var distance))
+                {
+                    (spotX, spotY, spotDistance) = (x, y, distance);
+                }
+                else
+                {
+                    on = null;
+                }
+            }
+            else if (state.Target >= 0)
+            {
+                on = _targets[state.Target];
+                (spotX, spotY, spotDistance) = (state.X, state.Y, state.Distance);
+            }
+        }
+
+        var panel = on?.Panel;
+        if (_pressOverlay is null && !ReferenceEquals(panel, _hoverPanel))
+        {
+            _hoverPanel?.Feed(new OverlayInput(OverlayInputKind.Leave, 0, 0));
+            _hoverPanel = panel;
+            _fedPoint = (float.NaN, float.NaN);
+        }
+
+        if (on is { } spot && panel is not null)
+        {
+            // Meters from the centre of the panel to pixels from the top left of its window.
+            var px = (spotX / spot.Overlay.WidthMeters + 0.5f) * (float)panel.Window.Width;
+            var py = (0.5f - spotY / HeightOf(spot)) * (float)panel.Window.Height;
+            if (!(Math.Abs(px - _fedPoint.X) < 0.5f && Math.Abs(py - _fedPoint.Y) < 0.5f))
+            {
+                _fedPoint = (px, py);
+                panel.Feed(new OverlayInput(OverlayInputKind.Move, px, py));
+            }
+
+            ref var state = ref _hands[active];
+            if (_pressOverlay is null && state.Pulled)
+            {
+                _fedPoint = (px, py);
+                panel.Feed(new OverlayInput(OverlayInputKind.Down, px, py));
+                _pressOverlay = spot.Overlay;
+                _pressPanel = panel;
+            }
+
+            // The thumbstick scrolls what the pointer is on. Past a dead zone, so a stick that does
+            // not rest exactly in the middle does not creep.
+            var tilt = state.Input.StickY;
+            if (Math.Abs(tilt) > StickDeadZone)
+            {
+                var speed = Math.Sign(tilt) * (Math.Abs(tilt) - StickDeadZone) / (1 - StickDeadZone);
+                panel.Feed(new OverlayInput(OverlayInputKind.Scroll, px, py, 0, speed * ScrollUnitsPerSecond * elapsed));
+            }
+        }
+
+        // The dot on the panel and the beam on the controller.
+        var dot = _dotOverlay!;
+        var beam = _beamOverlay!;
+        if (on is { } shown)
+        {
+            var pressed = _pressOverlay is not null;
+            if (_dotLook != pressed)
+            {
+                _dotLook = pressed;
+                dot.SetPixels(PhotoTexture.PointerDot(pressed));
+            }
+
+            // The same size to the eye at any distance.
+            dot.SetWidthMeters(Math.Clamp(spotDistance * DotMetersPerMeter, 0.006f, 0.05f));
+            dot.SetTransform(OverlayTransforms.Translated(shown.Pose, spotX, spotY, DotAboveMeters));
+        }
+
+        dot.SetVisible(on is not null);
+
+        if (active >= 0 && session.GetHeadPose() is { } head)
+        {
+            ref var state = ref _hands[active];
+            var reach = on is null ? BeamLengthMeters : Math.Clamp(spotDistance - BeamStartMeters, 0.05f, BeamLengthMeters);
+            beam.SetWidthMeters(reach);
+            beam.AttachTo(state.Device, OverlayTransforms.BeamFrom(state.Pose!, head, _laserDirection[active], BeamStartMeters, reach));
+            beam.SetVisible(true);
+        }
+        else
+        {
+            beam.SetVisible(false);
+        }
     }
+
+    /// <summary>Lets go of what the trigger was holding, where the pointer last was.</summary>
+    private void ReleasePointer()
+    {
+        if (_pressPanel is { } panel && !float.IsNaN(_fedPoint.X))
+        {
+            panel.Feed(new OverlayInput(OverlayInputKind.Up, _fedPoint.X, _fedPoint.Y));
+        }
+
+        _pressOverlay = null;
+        _pressPanel = null;
+    }
+
+    /// <summary>Height of a target in meters: that of its window, or of the photo.</summary>
+    private static float HeightOf(PointerTarget target) =>
+        target.Panel is { } panel ? target.Overlay.WidthMeters / panel.Aspect : target.Overlay.HeightMeters;
 
     private void LogLaser(string message)
     {
@@ -934,7 +1100,7 @@ internal sealed class VrHost : IDisposable
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(GalleryViewModel.SelectedPhoto))
+        if (e.PropertyName is nameof(GalleryViewModel.SelectedPhoto) or nameof(GalleryViewModel.ViewerQuarterTurns))
         {
             RequestViewerTexture();
         }
@@ -967,6 +1133,10 @@ internal sealed class VrHost : IDisposable
         if (!_viewerHasTexture)
         {
             var aspect = photo.Info.Width is int w && w > 0 && photo.Info.Height is int h && h > 0 ? (float)w / h : 16f / 9f;
+            if (photo.QuarterTurns % 2 == 1)
+            {
+                aspect = 1 / aspect;
+            }
             _viewerOverlay!.SetPixels(PhotoTexture.Placeholder("Loading…", 1024, Math.Clamp((int)(1024 / aspect), 64, 4096)));
             _viewerHasTexture = true;
         }
@@ -974,7 +1144,8 @@ internal sealed class VrHost : IDisposable
         var path = photo.Info.Path;
         Log.Info($"Opening {Log.Path(path)}, {photo.Info.Width}x{photo.Info.Height}, world {Log.Name(photo.Info.World)}");
         var maxSize = MaxPhotoPixels;
-        _ = Task.Run(() => PhotoTexture.Load(path, maxSize) ?? PhotoTexture.Placeholder("This photo could not be loaded"))
+        var turns = photo.QuarterTurns;
+        _ = Task.Run(() => PhotoTexture.Load(path, maxSize, turns) ?? PhotoTexture.Placeholder("This photo could not be loaded"))
             .ContinueWith(
                 task =>
                 {

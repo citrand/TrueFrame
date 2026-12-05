@@ -8,9 +8,11 @@ public sealed record PhotoTexture(byte[] Pixels, int Width, int Height)
     /// <summary>
     /// Decodes an image and scales it down so that its longest edge is at most <paramref name="maxSize"/>.
     /// Transparent pixels are flattened onto black so photos with an alpha channel stay readable.
+    /// The image is turned clockwise by <paramref name="quarterTurns"/> times 90 degrees.
     /// </summary>
-    public static PhotoTexture? Load(string path, int maxSize)
+    public static PhotoTexture? Load(string path, int maxSize, int quarterTurns = 0)
     {
+        var turns = ((quarterTurns % 4) + 4) % 4;
         try
         {
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
@@ -24,8 +26,26 @@ public sealed record PhotoTexture(byte[] Pixels, int Width, int Height)
             var width = Math.Max(1, (int)Math.Round(source.Width * scale));
             var height = Math.Max(1, (int)Math.Round(source.Height * scale));
 
-            return Render(width, height, canvas =>
+            // A quarter turn swaps the edges of the texture; the picture is then drawn turned around
+            // the corner that ends up at the top left.
+            var sideways = turns % 2 == 1;
+            var (textureWidth, textureHeight) = sideways ? (height, width) : (width, height);
+            return Render(textureWidth, textureHeight, canvas =>
             {
+                switch (turns)
+                {
+                    case 1:
+                        canvas.Translate(textureWidth, 0);
+                        break;
+                    case 2:
+                        canvas.Translate(textureWidth, textureHeight);
+                        break;
+                    case 3:
+                        canvas.Translate(0, textureHeight);
+                        break;
+                }
+
+                canvas.RotateDegrees(turns * 90);
                 using var image = SKImage.FromBitmap(source);
                 using var paint = new SKPaint { IsAntialias = true };
                 canvas.DrawImage(
@@ -72,6 +92,39 @@ public sealed record PhotoTexture(byte[] Pixels, int Width, int Height)
                 [0f, touched ? 0.5f : 0.3f, touched ? 0.8f : 0.65f, 1f],
                 SKShaderTileMode.Clamp);
             canvas.DrawCircle(center, size / 2f, paint);
+        });
+
+    /// <summary>
+    /// The spot where a controller points on a panel: a white dot with a dark rim, so that it shows
+    /// on bright and on dark content alike. Bluish while the trigger is held.
+    /// </summary>
+    public static PhotoTexture PointerDot(bool pressed, int size = 64) =>
+        Render(size, size, canvas =>
+        {
+            canvas.Clear(SKColors.Transparent);
+            var center = new SKPoint(size / 2f, size / 2f);
+            using var rim = new SKPaint { IsAntialias = true, Color = new SKColor(0, 0, 0, 0x90) };
+            canvas.DrawCircle(center, size * 0.46f, rim);
+            using var dot = new SKPaint { IsAntialias = true, Color = pressed ? new SKColor(0x8C, 0xD2, 0xFF) : SKColors.White };
+            canvas.DrawCircle(center, size * 0.34f, dot);
+        });
+
+    /// <summary>
+    /// The beam that leaves a controller towards the panels: a thin strip, bright at the controller
+    /// (the left end) and fading out along its length.
+    /// </summary>
+    public static PhotoTexture PointerBeam(int width = 400, int height = 2) =>
+        Render(width, height, canvas =>
+        {
+            canvas.Clear(SKColors.Transparent);
+            using var paint = new SKPaint();
+            paint.Shader = SKShader.CreateLinearGradient(
+                new SKPoint(0, 0),
+                new SKPoint(width, 0),
+                [SKColors.White.WithAlpha(0xE0), new SKColor(0x8C, 0xD2, 0xFF).WithAlpha(0x90), new SKColor(0x8C, 0xD2, 0xFF).WithAlpha(0)],
+                [0f, 0.5f, 1f],
+                SKShaderTileMode.Clamp);
+            canvas.DrawRect(0, 0, width, height, paint);
         });
 
     /// <summary>A plain black sheet of the given opacity (0 to 1), to darken what is behind it.</summary>

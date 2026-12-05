@@ -9,7 +9,7 @@ namespace TrueFrame.App.Services;
 
 /// <summary>
 /// Shows a headless Avalonia window on a SteamVR overlay: rendered frames go to the overlay's texture
-/// and the overlay's laser-pointer events come back as mouse input.
+/// and what the controllers point at and press comes back as mouse input.
 /// </summary>
 internal sealed class VrPanel
 {
@@ -165,8 +165,8 @@ internal sealed class VrPanel
     public float Aspect => (float)(Window.Width / Window.Height);
 
     /// <summary>
-    /// Forwards pending laser input and, when <paramref name="render"/> is set, renders a frame and
-    /// uploads it if it differs from the one on the overlay.
+    /// When <paramref name="render"/> is set, renders a frame and uploads it if it differs from the
+    /// one on the overlay. Pointer input arrives through <see cref="Feed"/>.
     /// </summary>
     private double _lateResend1 = double.MaxValue;
     private double _lateResend2 = double.MaxValue;
@@ -177,11 +177,6 @@ internal sealed class VrPanel
         var now = _clock.Elapsed.TotalSeconds;
         var elapsed = Math.Clamp(now - _lastTick, 0, 0.1);
         _lastTick = now;
-
-        if (_overlay is { } overlay)
-        {
-            ForwardInput(overlay.TryReadInput);
-        }
 
         var afterInput = _clock.Elapsed.TotalSeconds;
         if (render)
@@ -268,7 +263,7 @@ internal sealed class VrPanel
     }
 
     /// <summary>
-    /// SteamVR sends pointer and scroll events at the headset's frame rate, and every event handed to
+    /// Pointer and scroll events arrive at the headset's frame rate, and every event handed to
     /// Avalonia costs a layout pass. A burst is therefore folded into at most one move per tick, and
     /// scrolling goes into the glide; presses and releases keep their place in the sequence.
     /// </summary>
@@ -346,7 +341,7 @@ internal sealed class VrPanel
 
     private delegate bool InputSource(out OverlayInput input);
 
-    /// <summary>Feeds laser input as if SteamVR had sent it; used to measure the panel without a headset.</summary>
+    /// <summary>Hands pointer input to the window, in the order given.</summary>
     public void Feed(params OverlayInput[] inputs)
     {
         var index = 0;

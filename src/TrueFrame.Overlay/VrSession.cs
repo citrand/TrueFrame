@@ -4,6 +4,9 @@ using Valve.VR;
 
 namespace TrueFrame.Overlay;
 
+/// <summary>What a controller reports: whether its trigger is pulled, and its thumbstick from -1 to 1.</summary>
+public readonly record struct ControllerInput(bool Trigger, float StickX, float StickY);
+
 /// <summary>
 /// A connection to SteamVR as an overlay application. All members, and all <see cref="VrOverlay"/>
 /// objects created from it, must be used from a single thread.
@@ -146,6 +149,74 @@ public sealed class VrSession : IDisposable
         }
 
         return (state.ulButtonPressed & (1UL << (int)EVRButtonId.k_EButton_SteamVR_Trigger)) != 0 || state.rAxis1.x > 0.7f;
+    }
+
+    private readonly Dictionary<uint, int[]> _axisTypes = [];
+
+    /// <summary>
+    /// The trigger and the thumbstick of a controller, read without taking them away from the game.
+    /// Controllers without a thumbstick report their trackpad while it is touched. Null while the
+    /// controller does not answer.
+    /// </summary>
+    public ControllerInput? GetControllerInput(uint deviceIndex)
+    {
+        var state = default(VRControllerState_t);
+        if (!_system.GetControllerState(deviceIndex, ref state, (uint)Marshal.SizeOf<VRControllerState_t>()))
+        {
+            return null;
+        }
+
+        var trigger = (state.ulButtonPressed & (1UL << (int)EVRButtonId.k_EButton_SteamVR_Trigger)) != 0 || state.rAxis1.x > 0.7f;
+
+        // Which of the five axes is the thumbstick differs from one kind of controller to the next.
+        if (!_axisTypes.TryGetValue(deviceIndex, out var types))
+        {
+            types = new int[5];
+            var known = false;
+            for (var axis = 0; axis < types.Length; axis++)
+            {
+                var error = ETrackedPropertyError.TrackedProp_Success;
+                types[axis] = _system.GetInt32TrackedDeviceProperty(
+                    deviceIndex, ETrackedDeviceProperty.Prop_Axis0Type_Int32 + axis, ref error);
+                known |= error == ETrackedPropertyError.TrackedProp_Success && types[axis] != 0;
+            }
+
+            // A controller that has only just been switched on may not say yet: ask again next time.
+            if (known)
+            {
+                _axisTypes[deviceIndex] = types;
+            }
+        }
+
+        ReadOnlySpan<VRControllerAxis_t> axes = [state.rAxis0, state.rAxis1, state.rAxis2, state.rAxis3, state.rAxis4];
+        float stickX = 0, stickY = 0;
+        var hasStick = false;
+        for (var axis = 0; axis < types.Length; axis++)
+        {
+            if (types[axis] == (int)EVRControllerAxisType.k_eControllerAxis_Joystick)
+            {
+                hasStick = true;
+                if (Math.Abs(axes[axis].x) + Math.Abs(axes[axis].y) > Math.Abs(stickX) + Math.Abs(stickY))
+                {
+                    (stickX, stickY) = (axes[axis].x, axes[axis].y);
+                }
+            }
+        }
+
+        if (!hasStick)
+        {
+            for (var axis = 0; axis < types.Length; axis++)
+            {
+                var touched = (state.ulButtonTouched & (1UL << ((int)EVRButtonId.k_EButton_Axis0 + axis))) != 0;
+                if (types[axis] == (int)EVRControllerAxisType.k_eControllerAxis_TrackPad && touched)
+                {
+                    (stickX, stickY) = (axes[axis].x, axes[axis].y);
+                    break;
+                }
+            }
+        }
+
+        return new ControllerInput(trigger, stickX, stickY);
     }
 
     /// <summary>A short buzz on a controller, as feedback for a touch.</summary>

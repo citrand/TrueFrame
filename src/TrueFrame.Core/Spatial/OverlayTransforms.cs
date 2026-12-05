@@ -86,11 +86,15 @@ public static class OverlayTransforms
     /// <paramref name="direction"/> is the way the device points, in its own axes (straight ahead is
     /// 0, 0, -1). False when it points away from the panel or at its back.
     /// </summary>
-    public static bool TryPointAt(ReadOnlySpan<float> pointer, ReadOnlySpan<float> direction, ReadOnlySpan<float> panel, out float x, out float y)
+    public static bool TryPointAt(ReadOnlySpan<float> pointer, ReadOnlySpan<float> direction, ReadOnlySpan<float> panel, out float x, out float y) =>
+        TryPointAt(pointer, direction, panel, out x, out y, out _);
+
+    /// <summary>As above, and also how far from the device the plane is hit, in meters.</summary>
+    public static bool TryPointAt(ReadOnlySpan<float> pointer, ReadOnlySpan<float> direction, ReadOnlySpan<float> panel, out float x, out float y, out float distance)
     {
         RequireMatrix(pointer, nameof(pointer));
         RequireMatrix(panel, nameof(panel));
-        x = y = 0;
+        x = y = distance = 0;
 
         var dx = pointer[0] * direction[0] + pointer[1] * direction[1] + pointer[2] * direction[2];
         var dy = pointer[4] * direction[0] + pointer[5] * direction[1] + pointer[6] * direction[2];
@@ -110,6 +114,8 @@ public static class OverlayTransforms
             return false;
         }
 
+        // The direction is a unit vector, so this is the distance.
+        distance = along;
         float hx = dx * along - ox, hy = dy * along - oy, hz = dz * along - oz;
         x = hx * panel[0] + hy * panel[4] + hz * panel[8];
         y = hx * panel[1] + hy * panel[5] + hz * panel[9];
@@ -167,6 +173,44 @@ public static class OverlayTransforms
         result[7] = up + direction[1] * toward;
         result[11] = behind + direction[2] * toward;
         return result;
+    }
+
+    /// <summary>
+    /// A transform relative to a device for a thin strip that leaves the device along
+    /// <paramref name="direction"/> (in the device's own axes), from <paramref name="start"/> meters
+    /// out and <paramref name="length"/> meters long, turned about its length to face
+    /// <paramref name="head"/>. The strip's X axis runs along the direction.
+    /// </summary>
+    public static float[] BeamFrom(ReadOnlySpan<float> device, ReadOnlySpan<float> head, ReadOnlySpan<float> direction, float start, float length)
+    {
+        RequireMatrix(device, nameof(device));
+        RequireMatrix(head, nameof(head));
+        float dx = direction[0], dy = direction[1], dz = direction[2];
+        var middle = start + length / 2;
+        float cx = dx * middle, cy = dy * middle, cz = dz * middle;
+
+        // To the head, in the device's own axes, from the middle of the strip.
+        var toHead = DirectionTo(Translated(device, cx, cy, cz), head);
+
+        // Y lies across the strip and across the line of sight; Z then points at the viewer.
+        float yx = toHead[1] * dz - toHead[2] * dy, yy = toHead[2] * dx - toHead[0] * dz, yz = toHead[0] * dy - toHead[1] * dx;
+        var size = MathF.Sqrt(yx * yx + yy * yy + yz * yz);
+        if (size < 1e-4f)
+        {
+            // Looking straight along the strip: any side will do.
+            (yx, yy, yz, size) = (0, 1, 0, 1);
+        }
+
+        yx /= size;
+        yy /= size;
+        yz /= size;
+        float zx = dy * yz - dz * yy, zy = dz * yx - dx * yz, zz = dx * yy - dy * yx;
+        return
+        [
+            dx, yx, zx, cx,
+            dy, yy, zy, cy,
+            dz, yz, zz, cz,
+        ];
     }
 
     /// <summary>The unit direction from a device to the origin of <paramref name="target"/>, in the device's own axes.</summary>

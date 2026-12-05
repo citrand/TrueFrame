@@ -67,7 +67,7 @@ public partial class GalleryViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsViewerOpen))]
-    [NotifyCanExecuteChangedFor(nameof(ShowOlderCommand), nameof(ShowNewerCommand), nameof(CloseViewerCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ShowOlderCommand), nameof(ShowNewerCommand), nameof(CloseViewerCommand), nameof(RotateViewerCommand))]
     public partial PhotoViewModel? SelectedPhoto { get; set; }
 
     [ObservableProperty]
@@ -141,12 +141,6 @@ public partial class GalleryViewModel : ObservableObject, IDisposable
     /// <summary>Laser directions learned in an earlier session (left x y z, right x y z), or null.</summary>
     public double[]? LaserDirections => _settings.LaserDirections;
 
-    public void RememberLaserDirections(double[] directions)
-    {
-        _settings.LaserDirections = directions;
-        ScheduleSave();
-    }
-
     public void Start() => _ = ReloadAsync();
 
     [RelayCommand]
@@ -172,6 +166,22 @@ public partial class GalleryViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     private void ShowLatest() => SelectAt(0);
+
+    /// <summary>Quarter turns of the enlarged photo; raised as changed when the photo is turned.</summary>
+    public int ViewerQuarterTurns => SelectedPhoto?.QuarterTurns ?? 0;
+
+    /// <summary>Turns the enlarged photo a quarter turn clockwise.</summary>
+    [RelayCommand(CanExecute = nameof(CanRotateViewer))]
+    private void RotateViewer()
+    {
+        if (SelectedPhoto is { } photo)
+        {
+            photo.QuarterTurns = (photo.QuarterTurns + 1) % 4;
+            OnPropertyChanged(nameof(ViewerQuarterTurns));
+        }
+    }
+
+    private bool CanRotateViewer() => SelectedPhoto is not null;
 
     private bool CanShowOlder() => SelectedPhoto is not null && IndexOfSelected() < _all.Count - 1;
 

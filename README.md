@@ -37,9 +37,11 @@ look at it, as if looking at the inside of your wrist: a soft light appears on i
 controller to the light (it swells and the controller buzzes) and pull the trigger. The gallery
 appears in front of you; the same gesture hides it again.
 
-**Pointing.** Point a controller at the gallery and the SteamVR laser pointer appears. It goes away,
-handing the controllers back to the game, when you point elsewhere. No need to open the SteamVR
-dashboard.
+**Pointing.** Point a controller at the gallery: a short beam leaves the controller and a dot shows
+where it points. Pull the trigger to click and tilt the thumbstick of that hand up or down to scroll.
+This is TrueFrame's own pointer, not the laser of SteamVR, which makes VRChat mark you as away (AFK)
+while it is out. The game keeps receiving the controllers, so a click on a panel is also a trigger
+pull in the game, and the left thumbstick also moves you; scroll with the right hand to stay put.
 
 **The gallery.** Three panels float in the room:
 
@@ -51,7 +53,8 @@ dashboard.
 New photos show up as soon as VRChat saves them.
 
 **An enlarged photo.** The photo floats in front of the gallery at its full resolution. The bar
-below it has **Older** and **Newer** to step through the photos, **Photo** for the settings of the
+below it has **Older** and **Newer** to step through the photos, a button that turns the photo a
+quarter turn clockwise (it stays turned until TrueFrame is closed), **Photo** for the settings of the
 enlarged photo, and **Close**. The bar stays in place from photo to photo; the photo stands on it,
 so portrait photos reach further up.
 
@@ -136,15 +139,16 @@ dotnet run --project src/TrueFrame.App -- --snapshot .\snapshots
 
 The user interface is an ordinary Avalonia UI (Fluent 2 styling via FluentAvalonia) running on Avalonia's
 headless platform. Each changed frame is written into a Direct3D 11 texture that the SteamVR overlay shows
-(rewriting one texture in place avoids the flicker of `SetOverlayRaw`), and the SteamVR laser pointer is
-fed back into Avalonia as mouse input.
+(rewriting one texture in place avoids the flicker of `SetOverlayRaw`). Where the controllers point is
+worked out from their poses and fed into Avalonia as mouse input, together with the trigger and the
+thumbstick.
 
 A few things keep the panels smooth even though Avalonia renders them on the CPU:
 
 - Frames are driven by a high-resolution clock rather than a dispatcher timer, whose 15.6 ms steps
   made the frame interval jump between 31 and 47 ms.
 - A frame is only read back and sent after the renderer reported a change.
-- Laser input goes straight to the window and is folded into one pointer move per frame; the frame is
+- Pointer input goes straight to the window and is folded into one pointer move per frame; the frame is
   rendered once, not once per event.
 - Scroll input is paid out over the following frames (inertia), and the lists bounce at their ends.
 - Thumbnails are decoded lazily for the rows on screen and cached as small JPEG files in

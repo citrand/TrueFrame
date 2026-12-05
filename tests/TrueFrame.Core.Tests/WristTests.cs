@@ -37,6 +37,55 @@ public class WristTests
     }
 
     [Fact]
+    public void TryPointAt_tells_where_and_how_far_away_a_panel_is_hit()
+    {
+        // A panel two meters ahead (-Z) facing back at the origin, and a controller at the origin.
+        float[] panel = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, -2];
+        float[] controller = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
+
+        // Straight ahead, then up and to the right at 45 degrees to the panel's normal.
+        Assert.True(OverlayTransforms.TryPointAt(controller, [0, 0, -1], panel, out var x, out var y, out var distance));
+        Assert.Equal((0f, 0f, 2f), (x, y, distance));
+
+        float[] slanted = [0.5f, 0.5f, -MathF.Sqrt(0.5f)];
+        Assert.True(OverlayTransforms.TryPointAt(controller, slanted, panel, out x, out y, out distance));
+        Assert.Equal(MathF.Sqrt(2), x, 4);
+        Assert.Equal(MathF.Sqrt(2), y, 4);
+        Assert.Equal(2 * MathF.Sqrt(2), distance, 4);
+
+        // Pointing away from it.
+        Assert.False(OverlayTransforms.TryPointAt(controller, [0, 0, 1], panel, out _, out _, out _));
+    }
+
+    [Fact]
+    public void BeamFrom_runs_along_the_direction_and_faces_the_head()
+    {
+        // Device turned a quarter around the vertical axis (its -Z points along +X), at the origin.
+        float[] device = [0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0];
+        float[] head = [1, 0, 0, 0.2f, 0, 1, 0, 0.5f, 0, 0, 1, 0.4f];
+        float[] direction = [0, -0.6f, -0.8f];
+
+        var beam = OverlayTransforms.BeamFrom(device, head, direction, 0.1f, 0.6f);
+
+        // Its X axis is the direction and its middle lies 0.4 m out along it.
+        Assert.Equal((direction[0], direction[1], direction[2]), (beam[0], beam[4], beam[8]));
+        Assert.Equal(0.4f * direction[1], beam[7], 4);
+        Assert.Equal(0.4f * direction[2], beam[11], 4);
+
+        // The axes are at right angles to each other.
+        Assert.Equal(0f, beam[0] * beam[1] + beam[4] * beam[5] + beam[8] * beam[9], 4);
+        Assert.Equal(0f, beam[0] * beam[2] + beam[4] * beam[6] + beam[8] * beam[10], 4);
+        Assert.Equal(1f, beam[2] * beam[2] + beam[6] * beam[6] + beam[10] * beam[10], 4);
+
+        // Its visible side (Z) is turned to the head as far as the direction allows.
+        var toHead = OverlayTransforms.DirectionTo(OverlayTransforms.Translated(device, beam[3], beam[7], beam[11]), head);
+        var across = beam[1] * toHead[0] + beam[5] * toHead[1] + beam[9] * toHead[2];
+        var toward = beam[2] * toHead[0] + beam[6] * toHead[1] + beam[10] * toHead[2];
+        Assert.Equal(0f, across, 4);
+        Assert.True(toward > 0);
+    }
+
+    [Fact]
     public void FacingFrom_turns_the_panel_like_the_head_and_moves_it_to_the_viewer()
     {
         // Device turned a quarter around the vertical axis (its -Z points along +X), at the origin.

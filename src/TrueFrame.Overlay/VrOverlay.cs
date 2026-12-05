@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using Valve.VR;
 using Vortice.Direct3D11;
 
@@ -7,7 +6,6 @@ namespace TrueFrame.Overlay;
 /// <summary>One SteamVR overlay. Must only be used from the thread that owns the <see cref="VrSession"/>.</summary>
 public sealed class VrOverlay
 {
-    private static readonly uint EventSize = (uint)Marshal.SizeOf<VREvent_t>();
 
     private readonly CVROverlay _api;
     private readonly GpuDevice? _gpu;
@@ -16,10 +14,7 @@ public sealed class VrOverlay
     private int _textureHeight;
     private int _width = 1;
     private int _height = 1;
-    private float _lastX;
-    private float _lastY;
     private bool _shown;
-    private bool _interactive;
 
     internal VrOverlay(CVROverlay api, GpuDevice? gpu, ulong handle)
     {
@@ -109,8 +104,6 @@ public sealed class VrOverlay
         {
             _width = width;
             _height = height;
-            var scale = new HmdVector2_t { v0 = width, v1 = height };
-            _api.SetOverlayMouseScale(Handle, ref scale);
         }
     }
 
@@ -171,39 +164,12 @@ public sealed class VrOverlay
         }
     }
 
-    /// <summary>
-    /// Lets the SteamVR laser pointer operate the overlay. The laser appears while the SteamVR
-    /// dashboard is open, or while some overlay is interactive (<see cref="SetInteractive"/>).
-    /// </summary>
-    public void EnableLaserInput()
-    {
-        _api.SetOverlayInputMethod(Handle, VROverlayInputMethod.Mouse);
-        _api.SetOverlayFlag(Handle, VROverlayFlags.SendVRSmoothScrollEvents, true);
-    }
-
-    /// <summary>
-    /// While set on a visible overlay, SteamVR shows its laser pointer and sends the controllers to
-    /// the overlays instead of the game, without the dashboard. Set it only while the user points at
-    /// a panel, so the game keeps the controllers the rest of the time.
-    /// </summary>
-    public void SetInteractive(bool interactive)
-    {
-        if (interactive != _interactive)
-        {
-            _interactive = interactive;
-            _api.SetOverlayFlag(Handle, VROverlayFlags.MakeOverlaysInteractiveIfVisible, interactive);
-        }
-    }
-
     /// <summary>Shows only the top left part of the texture, <paramref name="width"/> by <paramref name="height"/> pixels of it.</summary>
     public void ShowTexturePart(int width, int height)
     {
         var bounds = new VRTextureBounds_t { uMin = 0, vMin = 0, uMax = width / (float)_width, vMax = height / (float)_height };
         _api.SetOverlayTextureBounds(Handle, ref bounds);
     }
-
-    /// <summary>Whether the SteamVR laser pointer is on this overlay right now.</summary>
-    public bool IsHovered => _api.IsHoverTargetOverlay(Handle);
 
     /// <summary>Opacity of the whole overlay, from 0 (invisible) to 1.</summary>
     public void SetAlpha(float alpha)
@@ -253,53 +219,5 @@ public sealed class VrOverlay
     {
         var m = VrSession.ToMatrix(matrix);
         _api.SetOverlayTransformTrackedDeviceRelative(Handle, deviceIndex, ref m);
-    }
-
-    /// <summary>Reads the next pending laser-pointer event, if any.</summary>
-    public bool TryReadInput(out OverlayInput input)
-    {
-        var vrEvent = default(VREvent_t);
-        while (_api.PollNextOverlayEvent(Handle, ref vrEvent, EventSize))
-        {
-            switch ((EVREventType)vrEvent.eventType)
-            {
-                case EVREventType.VREvent_MouseMove:
-                    Remember(vrEvent.data.mouse);
-                    input = new OverlayInput(OverlayInputKind.Move, _lastX, _lastY);
-                    return true;
-
-                case EVREventType.VREvent_MouseButtonDown when IsLeft(vrEvent.data.mouse):
-                    Remember(vrEvent.data.mouse);
-                    input = new OverlayInput(OverlayInputKind.Down, _lastX, _lastY);
-                    return true;
-
-                case EVREventType.VREvent_MouseButtonUp when IsLeft(vrEvent.data.mouse):
-                    Remember(vrEvent.data.mouse);
-                    input = new OverlayInput(OverlayInputKind.Up, _lastX, _lastY);
-                    return true;
-
-                case EVREventType.VREvent_ScrollSmooth:
-                case EVREventType.VREvent_ScrollDiscrete:
-                    input = new OverlayInput(
-                        OverlayInputKind.Scroll, _lastX, _lastY, vrEvent.data.scroll.xdelta, vrEvent.data.scroll.ydelta);
-                    return true;
-
-                case EVREventType.VREvent_FocusLeave:
-                    input = new OverlayInput(OverlayInputKind.Leave, _lastX, _lastY);
-                    return true;
-            }
-        }
-
-        input = default;
-        return false;
-    }
-
-    private static bool IsLeft(VREvent_Mouse_t mouse) => mouse.button == (uint)EVRMouseButton.Left;
-
-    /// <summary>OpenVR reports mouse positions with the origin in the bottom-left corner; flip to top-left.</summary>
-    private void Remember(VREvent_Mouse_t mouse)
-    {
-        _lastX = mouse.x;
-        _lastY = _height - mouse.y;
     }
 }
