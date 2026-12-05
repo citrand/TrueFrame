@@ -29,10 +29,10 @@ public partial class PhotoViewModel(PhotoInfo info, Action<PhotoViewModel> selec
     public partial bool IsSelected { get; set; }
 
     /// <summary>
-    /// How far the enlarged photo is turned, in quarter turns clockwise (0 to 3). Kept while
-    /// TrueFrame runs, so a photo that was turned is still turned when it is opened again.
+    /// How the enlarged photo is turned and flipped. Kept while TrueFrame runs, so a photo that was
+    /// turned is still turned when it is opened again.
     /// </summary>
-    public int QuarterTurns { get; set; }
+    public PhotoOrientation Orientation { get; set; }
 
     /// <summary>The thumbnail has been on its way for a moment; shown as a mark in the empty cell.</summary>
     [ObservableProperty]

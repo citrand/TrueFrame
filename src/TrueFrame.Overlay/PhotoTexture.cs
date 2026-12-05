@@ -8,9 +8,10 @@ public sealed record PhotoTexture(byte[] Pixels, int Width, int Height)
     /// <summary>
     /// Decodes an image and scales it down so that its longest edge is at most <paramref name="maxSize"/>.
     /// Transparent pixels are flattened onto black so photos with an alpha channel stay readable.
-    /// The image is turned clockwise by <paramref name="quarterTurns"/> times 90 degrees.
+    /// The image is mirrored left to right first when <paramref name="mirrored"/> is set, then turned
+    /// clockwise by <paramref name="quarterTurns"/> times 90 degrees.
     /// </summary>
-    public static PhotoTexture? Load(string path, int maxSize, int quarterTurns = 0)
+    public static PhotoTexture? Load(string path, int maxSize, int quarterTurns = 0, bool mirrored = false)
     {
         var turns = ((quarterTurns % 4) + 4) % 4;
         try
@@ -46,6 +47,13 @@ public sealed record PhotoTexture(byte[] Pixels, int Width, int Height)
                 }
 
                 canvas.RotateDegrees(turns * 90);
+                if (mirrored)
+                {
+                    // Written last, so it reaches the picture first: mirrored, then turned.
+                    canvas.Translate(width, 0);
+                    canvas.Scale(-1, 1);
+                }
+
                 using var image = SKImage.FromBitmap(source);
                 using var paint = new SKPaint { IsAntialias = true };
                 canvas.DrawImage(

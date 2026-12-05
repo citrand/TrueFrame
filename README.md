@@ -53,8 +53,9 @@ pull in the game, and the left thumbstick also moves you; scroll with the right 
 New photos show up as soon as VRChat saves them.
 
 **An enlarged photo.** The photo floats in front of the gallery at its full resolution. The bar
-below it has **Older** and **Newer** to step through the photos, a button that turns the photo a
-quarter turn clockwise (it stays turned until TrueFrame is closed), **Photo** for the settings of the
+below it has **Older** and **Newer** to step through the photos, three buttons that turn the photo
+a quarter turn clockwise, mirror it left to right and mirror it top to bottom (it stays that way
+until TrueFrame is closed), **Photo** for the settings of the
 enlarged photo, and **Close**. The bar stays in place from photo to photo; the photo stands on it,
 so portrait photos reach further up.
 

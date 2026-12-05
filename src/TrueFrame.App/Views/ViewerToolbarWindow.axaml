@@ -5,7 +5,7 @@
         x:Class="TrueFrame.App.Views.ViewerToolbarWindow"
         x:DataType="vm:GalleryViewModel"
         Title="TrueFrame Viewer Controls"
-        Width="1240" Height="110"
+        Width="1400" Height="110"
         FontSize="22"
         Background="Transparent"
         TransparencyLevelHint="Transparent"
@@ -67,10 +67,27 @@
     </StackPanel>
     </StackPanel>
 
-    <!-- A quarter turn clockwise, for photos taken with the camera on its side. -->
-    <Button Grid.Column="2" MinWidth="90" Command="{Binding RotateViewerCommand}">
-      <ui:FASymbolIcon Symbol="RotateClockwise" FontSize="26" />
-    </Button>
+    <!-- Turning and flipping the photo as it is shown: a quarter turn clockwise, a mirror image left
+         to right, and one top to bottom. The flip icons are a shape and its outline across an axis. -->
+    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2">
+      <Button MinWidth="74" Command="{Binding RotateViewerCommand}">
+        <ui:FASymbolIcon Symbol="RotateClockwise" FontSize="26" />
+      </Button>
+      <Button MinWidth="74" Command="{Binding FlipViewerHorizontallyCommand}">
+        <Canvas Width="26" Height="26">
+          <Path Data="M 11,4 L 11,22 L 2,22 Z" Fill="White" />
+          <Path Data="M 15,4 L 15,22 L 24,22 Z" Stroke="White" StrokeThickness="1.6" StrokeJoin="Round" />
+          <Path Data="M 13,1 L 13,25" Stroke="White" StrokeThickness="1.2" StrokeDashArray="2,2" />
+        </Canvas>
+      </Button>
+      <Button MinWidth="74" Command="{Binding FlipViewerVerticallyCommand}">
+        <Canvas Width="26" Height="26">
+          <Path Data="M 4,11 L 22,11 L 22,2 Z" Fill="White" />
+          <Path Data="M 4,15 L 22,15 L 22,24 Z" Stroke="White" StrokeThickness="1.6" StrokeJoin="Round" />
+          <Path Data="M 1,13 L 25,13" Stroke="White" StrokeThickness="1.2" StrokeDashArray="2,2" />
+        </Canvas>
+      </Button>
+    </StackPanel>
 
     <!-- Size, place and surroundings of the photo: a panel that opens next to it. -->
     <ToggleButton Grid.Column="3" MinHeight="70" CornerRadius="35" FontSize="22"

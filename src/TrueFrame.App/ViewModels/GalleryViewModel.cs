@@ -67,7 +67,7 @@ public partial class GalleryViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsViewerOpen))]
-    [NotifyCanExecuteChangedFor(nameof(ShowOlderCommand), nameof(ShowNewerCommand), nameof(CloseViewerCommand), nameof(RotateViewerCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ShowOlderCommand), nameof(ShowNewerCommand), nameof(CloseViewerCommand), nameof(RotateViewerCommand), nameof(FlipViewerHorizontallyCommand), nameof(FlipViewerVerticallyCommand))]
     public partial PhotoViewModel? SelectedPhoto { get; set; }
 
     [ObservableProperty]
@@ -167,17 +167,27 @@ public partial class GalleryViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void ShowLatest() => SelectAt(0);
 
-    /// <summary>Quarter turns of the enlarged photo; raised as changed when the photo is turned.</summary>
-    public int ViewerQuarterTurns => SelectedPhoto?.QuarterTurns ?? 0;
+    /// <summary>How the enlarged photo is turned and flipped; raised as changed when that changes.</summary>
+    public PhotoOrientation ViewerOrientation => SelectedPhoto?.Orientation ?? default;
 
     /// <summary>Turns the enlarged photo a quarter turn clockwise.</summary>
     [RelayCommand(CanExecute = nameof(CanRotateViewer))]
-    private void RotateViewer()
+    private void RotateViewer() => Orient(orientation => orientation.RotatedClockwise());
+
+    /// <summary>Mirrors the enlarged photo, as it is shown, left to right.</summary>
+    [RelayCommand(CanExecute = nameof(CanRotateViewer))]
+    private void FlipViewerHorizontally() => Orient(orientation => orientation.FlippedHorizontally());
+
+    /// <summary>Mirrors the enlarged photo, as it is shown, top to bottom.</summary>
+    [RelayCommand(CanExecute = nameof(CanRotateViewer))]
+    private void FlipViewerVertically() => Orient(orientation => orientation.FlippedVertically());
+
+    private void Orient(Func<PhotoOrientation, PhotoOrientation> change)
     {
         if (SelectedPhoto is { } photo)
         {
-            photo.QuarterTurns = (photo.QuarterTurns + 1) % 4;
-            OnPropertyChanged(nameof(ViewerQuarterTurns));
+            photo.Orientation = change(photo.Orientation);
+            OnPropertyChanged(nameof(ViewerOrientation));
         }
     }
 

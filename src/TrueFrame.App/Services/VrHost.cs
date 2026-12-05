@@ -51,7 +51,7 @@ internal sealed class VrHost : IDisposable
     private const float WristReachMeters = 0.25f;
     private const float WristAboveMeters = 0.03f;
 
-    private const float ToolbarWidthMeters = 1.24f;
+    private const float ToolbarWidthMeters = 1.4f;
 
     /// <summary>Scale of the panels around the enlarged photo.</summary>
     private const float PanelMetersPerPixel = 0.001f;
@@ -1100,7 +1100,7 @@ internal sealed class VrHost : IDisposable
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(GalleryViewModel.SelectedPhoto) or nameof(GalleryViewModel.ViewerQuarterTurns))
+        if (e.PropertyName is nameof(GalleryViewModel.SelectedPhoto) or nameof(GalleryViewModel.ViewerOrientation))
         {
             RequestViewerTexture();
         }
@@ -1133,7 +1133,7 @@ internal sealed class VrHost : IDisposable
         if (!_viewerHasTexture)
         {
             var aspect = photo.Info.Width is int w && w > 0 && photo.Info.Height is int h && h > 0 ? (float)w / h : 16f / 9f;
-            if (photo.QuarterTurns % 2 == 1)
+            if (photo.Orientation.IsSideways)
             {
                 aspect = 1 / aspect;
             }
@@ -1144,8 +1144,8 @@ internal sealed class VrHost : IDisposable
         var path = photo.Info.Path;
         Log.Info($"Opening {Log.Path(path)}, {photo.Info.Width}x{photo.Info.Height}, world {Log.Name(photo.Info.World)}");
         var maxSize = MaxPhotoPixels;
-        var turns = photo.QuarterTurns;
-        _ = Task.Run(() => PhotoTexture.Load(path, maxSize, turns) ?? PhotoTexture.Placeholder("This photo could not be loaded"))
+        var orientation = photo.Orientation;
+        _ = Task.Run(() => PhotoTexture.Load(path, maxSize, orientation.QuarterTurns, orientation.Mirrored) ?? PhotoTexture.Placeholder("This photo could not be loaded"))
             .ContinueWith(
                 task =>
                 {
