@@ -95,6 +95,11 @@ VRChat fills them with images that are not your own camera photos. To use anothe
 The time, size and world of a photo come from the metadata VRChat embeds in the image file. Edited
 copies that lost this metadata fall back to the time in the file name, then to the file time.
 
+Photos that a cloud drive such as OneDrive keeps online only are listed without being downloaded, from
+their file names alone, so their world is unknown until they are on the computer. Such a photo carries
+a cloud mark. Showing its thumbnail or enlarging it downloads the file; a thumbnail that takes a while
+says **Loading…**, and one that could not be made says **Could not load**.
+
 ## Build variants and the log
 
 `build.cmd` takes the kind of build as its argument. All of them go to `publish`, replacing what was

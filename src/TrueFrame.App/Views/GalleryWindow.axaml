@@ -78,6 +78,23 @@
                     <Panel>
                       <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"
                              RenderOptions.BitmapInterpolationMode="LowQuality" />
+                      <!-- What an empty cell is waiting for. Still marks, not a spinner: an animation
+                           would have the panel drawn and sent again on every frame. -->
+                      <StackPanel IsVisible="{Binding IsLoading}" Spacing="6" Opacity="0.85"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <ui:FASymbolIcon Symbol="Clock" FontSize="34" Foreground="White" />
+                        <TextBlock Text="Loading…" FontSize="16" Foreground="White" HorizontalAlignment="Center" />
+                      </StackPanel>
+                      <StackPanel IsVisible="{Binding IsFailed}" Spacing="6" Opacity="0.85"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <ui:FASymbolIcon Symbol="Important" FontSize="34" Foreground="White" />
+                        <TextBlock Text="Could not load" FontSize="16" Foreground="White" HorizontalAlignment="Center" />
+                      </StackPanel>
+                      <!-- The file is online only: showing or enlarging it downloads it first. -->
+                      <Border IsVisible="{Binding IsCloudOnly}" VerticalAlignment="Top" HorizontalAlignment="Right"
+                              Background="#A0000000" CornerRadius="10" Padding="8,4" Margin="8">
+                        <ui:FASymbolIcon Symbol="Cloud" FontSize="20" Foreground="White" />
+                      </Border>
                       <Border VerticalAlignment="Bottom" HorizontalAlignment="Left"
                               Background="#A0000000" CornerRadius="10" Padding="10,3" Margin="8">
                         <TextBlock Text="{Binding TimeText}" FontSize="16" Foreground="White" />

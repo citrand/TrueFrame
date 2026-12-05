@@ -28,6 +28,18 @@ public partial class PhotoViewModel(PhotoInfo info, Action<PhotoViewModel> selec
     [ObservableProperty]
     public partial bool IsSelected { get; set; }
 
+    /// <summary>The thumbnail has been on its way for a moment; shown as a mark in the empty cell.</summary>
+    [ObservableProperty]
+    public partial bool IsLoading { get; set; }
+
+    /// <summary>The thumbnail could not be made, for example because the file could not be downloaded.</summary>
+    [ObservableProperty]
+    public partial bool IsFailed { get; set; }
+
+    /// <summary>The file is kept online only (OneDrive and the like): reading it downloads it first.</summary>
+    [ObservableProperty]
+    public partial bool IsCloudOnly { get; set; }
+
     /// <summary>Loaded on first access, so only thumbnails that are scrolled into view cost anything.</summary>
     public Bitmap? Thumbnail
     {
@@ -50,6 +62,8 @@ public partial class PhotoViewModel(PhotoInfo info, Action<PhotoViewModel> selec
     {
         _loading?.Cancel();
         _loading = null;
+        IsLoading = false;
+        IsFailed = false;
         if (_thumbnail is not null)
         {
             var old = _thumbnail;
@@ -63,6 +77,8 @@ public partial class PhotoViewModel(PhotoInfo info, Action<PhotoViewModel> selec
     {
         var cts = new CancellationTokenSource();
         _loading = cts;
+        _ = ShowLoadingAfterAMomentAsync(cts);
+        _ = UpdateCloudOnlyAsync(cts);
         var bitmap = await ImageLoader.LoadThumbnailAsync(Info.Path, ThumbnailWidth, cts.Token);
 
         if (!ReferenceEquals(_loading, cts))
@@ -72,10 +88,40 @@ public partial class PhotoViewModel(PhotoInfo info, Action<PhotoViewModel> selec
         }
 
         // Keep _loading set even when decoding failed so a broken file is not retried on every access.
+        IsLoading = false;
         if (bitmap is not null)
         {
             _thumbnail = bitmap;
             OnPropertyChanged(nameof(Thumbnail));
+        }
+        else
+        {
+            IsFailed = true;
+        }
+
+        // Making the thumbnail downloaded the file, unless the thumbnail came from the cache.
+        await UpdateCloudOnlyAsync(cts);
+    }
+
+    /// <summary>
+    /// A thumbnail from the cache is there within a frame or two. The mark only shows for the ones
+    /// that take longer, so that scrolling does not make every cell blink.
+    /// </summary>
+    private async Task ShowLoadingAfterAMomentAsync(CancellationTokenSource cts)
+    {
+        await Task.Delay(300);
+        if (ReferenceEquals(_loading, cts) && _thumbnail is null && !IsFailed)
+        {
+            IsLoading = true;
+        }
+    }
+
+    private async Task UpdateCloudOnlyAsync(CancellationTokenSource cts)
+    {
+        var cloudOnly = await Task.Run(() => PhotoScanner.IsCloudOnly(Info.Path));
+        if (ReferenceEquals(_loading, cts))
+        {
+            IsCloudOnly = cloudOnly;
         }
     }
 }

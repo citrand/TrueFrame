@@ -42,7 +42,10 @@ public static class PhotoScanner
     /// </summary>
     public static PhotoInfo Describe(string path)
     {
-        var metadata = PhotoMetadata.Read(path);
+        // Reading a file that a cloud drive such as OneDrive keeps online only makes Windows download
+        // it. A scan would fetch the whole library that way, one file after the other, so such a file
+        // is described from its name and time alone.
+        var metadata = IsCloudOnly(path) ? PhotoMetadata.Empty : PhotoMetadata.Read(path);
         var name = Path.GetFileName(path);
 
         var takenAt = metadata.TakenAt
@@ -56,6 +59,23 @@ public static class PhotoScanner
         }
 
         return new PhotoInfo(path, takenAt, width, height, metadata.World);
+    }
+
+    // FILE_ATTRIBUTE_OFFLINE, FILE_ATTRIBUTE_RECALL_ON_OPEN and FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS.
+    private const FileAttributes CloudOnlyAttributes =
+        FileAttributes.Offline | (FileAttributes)0x40000 | (FileAttributes)0x400000;
+
+    /// <summary>Whether the content of the file is not on this computer and would be downloaded when read.</summary>
+    public static bool IsCloudOnly(string path)
+    {
+        try
+        {
+            return (File.GetAttributes(path) & CloudOnlyAttributes) != 0;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     /// <summary>

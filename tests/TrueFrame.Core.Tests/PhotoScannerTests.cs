@@ -35,6 +35,30 @@ public class PhotoScannerTests
     }
 
     [Fact]
+    public void A_file_kept_online_only_is_described_without_reading_it()
+    {
+        using var temp = new TempFolder();
+        var path = temp.Touch(@"2026-12\VRChat_2026-12-05_21-03-44.512_3840x2160.png");
+
+        // A PNG head that claims another size than the file name does.
+        File.WriteAllBytes(path,
+        [
+            0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+            0, 0, 0, 13, (byte)'I', (byte)'H', (byte)'D', (byte)'R',
+            0, 0, 0, 100, 0, 0, 0, 50, 8, 2, 0, 0, 0,
+            0, 0, 0, 0,
+        ]);
+        Assert.Equal(100, PhotoScanner.Describe(path).Width);
+
+        File.SetAttributes(path, File.GetAttributes(path) | FileAttributes.Offline);
+
+        var photo = PhotoScanner.Describe(path);
+        Assert.True(PhotoScanner.IsCloudOnly(path));
+        Assert.Equal(3840, photo.Width);
+        Assert.Equal(new DateTime(2026, 12, 5, 21, 3, 44, 512), photo.TakenAt);
+    }
+
+    [Fact]
     public void Scan_of_missing_folder_is_empty()
     {
         Assert.Empty(PhotoScanner.Scan(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))));
