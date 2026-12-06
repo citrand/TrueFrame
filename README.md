@@ -72,7 +72,7 @@ so portrait photos reach further up.
 | Brightness | How bright the wrist light is |
 | Position X / Y / Z | Where the light sits, along the controller's own axes |
 | Open new photos automatically | Enlarges a photo as soon as VRChat saves it |
-| Folders | Which subfolders of the photo folder are shown |
+| Folders | Which subfolders of the photo folder are shown. The folders VRChat names after a month (`2026-12`) or a day (`2026-12-06`) are not listed; their photos are always shown |
 | Rescan | Reads the photo folder again |
 
 **Photo** in the bar below an enlarged photo:

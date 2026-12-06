@@ -90,15 +90,18 @@ public class PhotoScannerTests
     }
 
     [Fact]
-    public void ListFolderNames_lists_named_folders_at_any_depth_without_month_folders()
+    public void ListFolderNames_lists_named_folders_at_any_depth_without_date_folders()
     {
         using var temp = new TempFolder();
         temp.Touch(@"2026-12\a.png");
+        temp.Touch(@"2019-08-03\e.png");
+        temp.Touch(@"Other\2019-08-04\f.png");
+        temp.Touch(@"2019-08-0x\g.png");
         temp.Touch(@"Prints\2026-12\b.png");
         temp.Touch(@"2026-11\Edited\c.png");
         temp.Touch(@"Other\Edited\d.png");
 
-        Assert.Equal(["Edited", "Other", "Prints"], PhotoScanner.ListFolderNames(temp.Path));
+        Assert.Equal(["2019-08-0x", "Edited", "Other", "Prints"],PhotoScanner.ListFolderNames(temp.Path));
         Assert.Empty(PhotoScanner.ListFolderNames(Path.Combine(temp.Path, "missing")));
     }
 }

@@ -100,7 +100,8 @@ public static class PhotoScanner
 
     /// <summary>
     /// Names of the folders below <paramref name="root"/>, at any depth, that photos can be filtered by.
-    /// The year-month folders VRChat sorts photos into (2026-12) are not listed.
+    /// The folders VRChat sorts photos into by date are not listed: one per month (2026-12), or one
+    /// per day (2026-12-06) as older versions made them. Their photos are always shown.
     /// </summary>
     public static List<string> ListFolderNames(string root)
     {
@@ -119,7 +120,7 @@ public static class PhotoScanner
         foreach (var directory in Directory.EnumerateDirectories(root, "*", options))
         {
             var name = Path.GetFileName(directory);
-            if (!IsMonthFolder(name))
+            if (!IsDateFolder(name))
             {
                 names.Add(name);
             }
@@ -128,10 +129,25 @@ public static class PhotoScanner
         return [.. names];
     }
 
-    private static bool IsMonthFolder(string name) =>
-        name.Length == 7 && name[4] == '-'
-        && name.AsSpan(0, 4).IndexOfAnyExceptInRange('0', '9') < 0
-        && name.AsSpan(5).IndexOfAnyExceptInRange('0', '9') < 0;
+    /// <summary>Whether the name is a year and month (2026-12), or a year, month and day (2026-12-06).</summary>
+    private static bool IsDateFolder(string name)
+    {
+        if (name.Length != 7 && name.Length != 10)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < name.Length; i++)
+        {
+            var dash = i is 4 or 7;
+            if (dash ? name[i] != '-' : !char.IsAsciiDigit(name[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     /// <summary>Scans <paramref name="root"/> recursively. The result is ordered newest first.</summary>
     public static List<PhotoInfo> Scan(string root, IReadOnlyCollection<string>? excludedFolderNames = null)
