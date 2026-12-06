@@ -12,7 +12,8 @@ picture with its true colors.
 - Windows 10/11 (x64)
 - SteamVR
 - [.NET 10 SDK](https://dotnet.microsoft.com/download) to build, or the .NET 10 runtime to run a build
-  somebody else made
+  somebody else made. A package (`build package`, see below) needs neither: unpack it, start SteamVR
+  and continue with step 3 of "Getting started", in the unpacked folder instead of `publish`
 
 ## Getting started
 
@@ -113,14 +114,16 @@ says **Loading…**, and one that could not be made says **Could not load**.
 
 ## Build variants and the log
 
-`build.cmd` takes the kind of build as its argument. All of them go to `publish`, replacing what was
-there, and write their log to `%APPDATA%\TrueFrame\TrueFrame.log`.
+`build.cmd` takes the kind of build as its argument. All but the package go to `publish`, replacing
+what was there. All write their log to `%APPDATA%\TrueFrame\TrueFrame.log`, and carry the day they
+were built as their version (`2026.12.6`).
 
 | Command | Log |
 | --- | --- |
 | `build` | Errors only, with paths masked. No debug files. The build to use every day. |
 | `build debug` | Everything: timings, slow frames, what the panels and the wrist light are doing, which photos are opened. Paths and names as they are; for investigating on your own machine. |
 | `build masked` | The same, with the names of files, folders and worlds replaced by short codes (`<path 50ddcaee.png>`), and paths in error messages removed. For a log you hand to someone else. |
+| `build package` | Like `build`, but as a single `TrueFrame.exe` that holds the program, its libraries and the .NET runtime, so it runs on a computer without .NET. Goes to `dist` as a folder and a zip file of it (`TrueFrame-2026.12.6-win-x64.zip`). Next to the executable are only `register.cmd`, `unregister.cmd`, the controller bindings in `input`, the licenses and this README; keep them together. For handing TrueFrame to someone else. |
 
 A masked code stays the same for the same file, so lines about one photo can still be matched.
 
