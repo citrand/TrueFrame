@@ -13,8 +13,8 @@
 
   <!-- The photos of the selected day. This window is never shown on the desktop: it is rendered onto a
        SteamVR overlay that floats in the room and is operated with the laser pointer. The list of days
-       and the controls are panels of their own (DayListWindow, ControlsWindow) that float slightly in
-       front of this one. Everything is sized for pointing from a distance rather than for a mouse. -->
+       and the controls are panels of their own (DayListWindow, ControlsWindow): the days stand beside
+       this one, the controls float slightly in front of it. Everything is sized for pointing from a distance rather than for a mouse. -->
   <Window.Styles>
     <!-- Thumbnails: rounded like the panel they sit in, and lifted towards the user under the laser. -->
     <Style Selector="Border.thumb">

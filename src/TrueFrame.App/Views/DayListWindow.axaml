@@ -5,7 +5,7 @@
         x:Class="TrueFrame.App.Views.DayListWindow"
         x:DataType="vm:GalleryViewModel"
         Title="TrueFrame Days"
-        Width="300" Height="900"
+        Width="300" Height="952"
         FontSize="20"
         Background="Transparent"
         TransparencyLevelHint="Transparent"

@@ -4,8 +4,11 @@ using Valve.VR;
 
 namespace TrueFrame.Overlay;
 
-/// <summary>What a controller reports: whether its trigger is pulled, and its thumbstick from -1 to 1.</summary>
-public readonly record struct ControllerInput(bool Trigger, float StickX, float StickY);
+/// <summary>
+/// What a controller reports: whether its trigger is pulled, its thumbstick from -1 to 1, and how far
+/// the trigger is pulled from 0 to 1.
+/// </summary>
+public readonly record struct ControllerInput(bool Trigger, float StickX, float StickY, float Pull = 0);
 
 /// <summary>
 /// A connection to SteamVR as an overlay application. All members, and all <see cref="VrOverlay"/>
@@ -140,33 +143,169 @@ public sealed class VrSession : IDisposable
     }
 
     /// <summary>Whether the trigger of a controller is pulled.</summary>
-    public bool IsTriggerPulled(uint deviceIndex)
+    public bool IsTriggerPulled(uint deviceIndex) => GetControllerInput(deviceIndex) is { Trigger: true };
+
+    private const float TriggerPulledAt = 0.7f;
+
+    private static readonly uint ActiveSetSize = (uint)Marshal.SizeOf<VRActiveActionSet_t>();
+    private static readonly uint AnalogDataSize = (uint)Marshal.SizeOf<InputAnalogActionData_t>();
+
+    private CVRInput? _input;
+    private ulong _mainSet;
+    private ulong _triggerSet;
+    private ulong _stickSet;
+    private ulong _pullAction;
+    private ulong _scrollAction;
+    private ulong _heldPullAction;
+    private ulong _heldScrollAction;
+    private ulong _hapticAction;
+    private readonly ulong[] _handSources = new ulong[2];
+
+    // One array per number of active sets, so that a tick allocates nothing.
+    private readonly VRActiveActionSet_t[][] _activeSets = [.. Enumerable.Range(1, 5).Select(count => new VRActiveActionSet_t[count])];
+
+    /// <summary>
+    /// Reads the controllers through SteamVR Input from now on, with the actions of the manifest at
+    /// <paramref name="manifestPath"/>. That is what makes <see cref="CaptureInput"/> possible. Returns
+    /// false and an explanation when SteamVR does not take the manifest; the controllers are then
+    /// read the old way, which cannot keep anything from the game.
+    /// </summary>
+    public bool UseActions(string manifestPath, out string? error)
     {
-        var state = default(VRControllerState_t);
-        if (!_system.GetControllerState(deviceIndex, ref state, (uint)System.Runtime.InteropServices.Marshal.SizeOf<VRControllerState_t>()))
+        error = null;
+        var input = OpenVR.Input;
+        if (input is null)
         {
+            error = "SteamVR did not provide the input interface.";
             return false;
         }
 
-        return (state.ulButtonPressed & (1UL << (int)EVRButtonId.k_EButton_SteamVR_Trigger)) != 0 || state.rAxis1.x > 0.7f;
+        var result = input.SetActionManifestPath(manifestPath);
+        if (result == EVRInputError.None) result = input.GetActionSetHandle("/actions/main", ref _mainSet);
+        if (result == EVRInputError.None) result = input.GetActionSetHandle("/actions/trigger", ref _triggerSet);
+        if (result == EVRInputError.None) result = input.GetActionSetHandle("/actions/stick", ref _stickSet);
+        if (result == EVRInputError.None) result = input.GetActionHandle("/actions/main/in/pull", ref _pullAction);
+        if (result == EVRInputError.None) result = input.GetActionHandle("/actions/main/in/scroll", ref _scrollAction);
+        if (result == EVRInputError.None) result = input.GetActionHandle("/actions/trigger/in/pull", ref _heldPullAction);
+        if (result == EVRInputError.None) result = input.GetActionHandle("/actions/stick/in/scroll", ref _heldScrollAction);
+        if (result == EVRInputError.None) result = input.GetActionHandle("/actions/main/out/haptic", ref _hapticAction);
+        if (result == EVRInputError.None) result = input.GetInputSourceHandle("/user/hand/left", ref _handSources[0]);
+        if (result == EVRInputError.None) result = input.GetInputSourceHandle("/user/hand/right", ref _handSources[1]);
+        if (result != EVRInputError.None)
+        {
+            error = $"SteamVR did not take the input actions ({result}).";
+            return false;
+        }
+
+        _input = input;
+        return true;
+    }
+
+    /// <summary>
+    /// Says what TrueFrame keeps from the game for the tick that follows: the trigger and the
+    /// thumbstick of either hand, each on its own. Call once per tick, also with nothing to keep,
+    /// since the choice holds until the next call.
+    /// </summary>
+    /// <remarks>
+    /// The trigger and the thumbstick are bound twice. An action set that is always on reads them
+    /// next to the game. Two more sets, one for each of them, are switched on for one hand at a time
+    /// with a priority from the range SteamVR keeps for overlays: what is bound in such a set is
+    /// withheld from every set below it, those of the game and the always-on one alike. Everything
+    /// else on the controller stays with the game.
+    /// </remarks>
+    public void CaptureInput(bool leftTrigger, bool leftStick, bool rightTrigger, bool rightStick)
+    {
+        if (_input is null)
+        {
+            return;
+        }
+
+        Span<bool> wanted = [leftTrigger, leftStick, rightTrigger, rightStick];
+        var count = 1;
+        foreach (var want in wanted)
+        {
+            count += want ? 1 : 0;
+        }
+
+        var sets = _activeSets[count - 1];
+        sets[0] = new VRActiveActionSet_t { ulActionSet = _mainSet };
+        var next = 1;
+        for (var i = 0; i < wanted.Length; i++)
+        {
+            if (wanted[i])
+            {
+                sets[next++] = new VRActiveActionSet_t
+                {
+                    ulActionSet = i % 2 == 0 ? _triggerSet : _stickSet,
+                    ulRestrictedToDevice = _handSources[i / 2],
+                    nPriority = OpenVR.k_nActionSetOverlayGlobalPriorityMin,
+                };
+            }
+        }
+
+        _input.UpdateActionState(sets, ActiveSetSize);
+    }
+
+    private bool ReadAnalog(ulong action, int hand, out float x, out float y)
+    {
+        var data = default(InputAnalogActionData_t);
+        var active = _input!.GetAnalogActionData(action, ref data, AnalogDataSize, _handSources[hand]) == EVRInputError.None && data.bActive;
+        (x, y) = active ? (data.x, data.y) : (0f, 0f);
+        return active;
+    }
+
+    /// <summary>
+    /// The trigger and thumbstick of a hand through SteamVR Input: from the always-on set, or from the
+    /// set that keeps them from the game while that one is on. Null when the controller has no
+    /// binding for the trigger.
+    /// </summary>
+    private ControllerInput? ReadActions(int hand)
+    {
+        var shared = ReadAnalog(_pullAction, hand, out var pull, out _);
+        var held = ReadAnalog(_heldPullAction, hand, out var heldPull, out _);
+        if (!shared && !held)
+        {
+            return null;
+        }
+
+        pull = Math.Max(pull, heldPull);
+        ReadAnalog(_scrollAction, hand, out var x, out var y);
+        if (ReadAnalog(_heldScrollAction, hand, out var heldX, out var heldY))
+        {
+            (x, y) = (heldX, heldY);
+        }
+
+        return new ControllerInput(pull > TriggerPulledAt, x, y, pull);
     }
 
     private readonly Dictionary<uint, int[]> _axisTypes = [];
 
     /// <summary>
-    /// The trigger and the thumbstick of a controller, read without taking them away from the game.
-    /// Controllers without a thumbstick report their trackpad while it is touched. Null while the
-    /// controller does not answer.
+    /// The trigger and the thumbstick of a controller. They come from SteamVR Input, which is what
+    /// lets <see cref="CaptureInput"/> keep them from the game. Without it, and for a controller
+    /// without a binding, they are read the old way; controllers without a thumbstick then report
+    /// their trackpad while it is touched. Null while the controller does not answer.
     /// </summary>
     public ControllerInput? GetControllerInput(uint deviceIndex)
     {
+        if (_input is not null)
+        {
+            for (var hand = 0; hand < 2; hand++)
+            {
+                if (GetControllerIndex(left: hand == 0) == deviceIndex && ReadActions(hand) is { } read)
+                {
+                    return read;
+                }
+            }
+        }
+
         var state = default(VRControllerState_t);
         if (!_system.GetControllerState(deviceIndex, ref state, (uint)Marshal.SizeOf<VRControllerState_t>()))
         {
             return null;
         }
 
-        var trigger = (state.ulButtonPressed & (1UL << (int)EVRButtonId.k_EButton_SteamVR_Trigger)) != 0 || state.rAxis1.x > 0.7f;
+        var trigger = (state.ulButtonPressed & (1UL << (int)EVRButtonId.k_EButton_SteamVR_Trigger)) != 0 || state.rAxis1.x > TriggerPulledAt;
 
         // Which of the five axes is the thumbstick differs from one kind of controller to the next.
         if (!_axisTypes.TryGetValue(deviceIndex, out var types))
@@ -216,11 +355,26 @@ public sealed class VrSession : IDisposable
             }
         }
 
-        return new ControllerInput(trigger, stickX, stickY);
+        return new ControllerInput(trigger, stickX, stickY, trigger ? Math.Max(state.rAxis1.x, 1f) : state.rAxis1.x);
     }
 
     /// <summary>A short buzz on a controller, as feedback for a touch.</summary>
-    public void Pulse(uint deviceIndex) => _system.TriggerHapticPulse(deviceIndex, 0, 3000);
+    public void Pulse(uint deviceIndex)
+    {
+        if (_input is not null)
+        {
+            for (var hand = 0; hand < 2; hand++)
+            {
+                if (GetControllerIndex(left: hand == 0) == deviceIndex
+                    && _input.TriggerHapticVibrationAction(_hapticAction, 0, 0.02f, 160f, 0.6f, _handSources[hand]) == EVRInputError.None)
+                {
+                    return;
+                }
+            }
+        }
+
+        _system.TriggerHapticPulse(deviceIndex, 0, 3000);
+    }
 
     /// <summary>
     /// Registers (or removes) the application manifest without showing any overlay. For the

@@ -105,7 +105,7 @@ internal static class Snapshot
         using var surface = SkiaSharp.SKSurface.Create(new SkiaSharp.SKImageInfo(1600 + margin * 2, 1000 + margin * 2));
         var canvas = surface.Canvas;
         VrPanel.DrawBackdrop(canvas, 1600 + margin * 2, 1000 + margin * 2);
-        foreach (var (panel, x, y) in new[] { (gallery, 962, 476), (days, 150, 450), (controls, 962, 944) })
+        foreach (var (panel, x, y) in new[] { (gallery, 962, 476), (days, 150, 476), (controls, 962, 944) })
         {
             panel.Invalidate();
             panel.Tick(render: true);

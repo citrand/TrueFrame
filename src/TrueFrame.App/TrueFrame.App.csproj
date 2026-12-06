@@ -17,6 +17,9 @@
   <ItemGroup>
     <Content Include="..\..\scripts\register.cmd;..\..\scripts\unregister.cmd" Link="%(Filename)%(Extension)"
              CopyToOutputDirectory="Never" CopyToPublishDirectory="PreserveNewest" />
+    <!-- The SteamVR Input actions and what they are bound to on each kind of controller. -->
+    <Content Include="Input\*.json" Link="input\%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\TrueFrame.Core\TrueFrame.Core.csproj" />

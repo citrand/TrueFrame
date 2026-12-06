@@ -177,12 +177,13 @@ internal sealed class VrHost : IDisposable
         _toolbar = toolbar;
 
         // Canvas, in pixels: the days in a column on the left, the photos to the right of it, and the
-        // controls centred on the lower edge of the photos. Days and controls float in front, like
-        // the tab bar and ornaments of a visionOS window.
+        // controls centred on the lower edge of the photos. The days stand next to the photos, as
+        // tall as they are and in the same plane; the controls float in front, like the ornaments of
+        // a visionOS window.
         _room =
         [
             new RoomPanel(gallery, "trueframe.gallery", "TrueFrame", 962, 476, 0f, 0),
-            new RoomPanel(days, "trueframe.days", "TrueFrame Days", 150, 450, 0.04f, 1),
+            new RoomPanel(days, "trueframe.days", "TrueFrame Days", 150, 476, 0f, 1),
             new RoomPanel(controls, "trueframe.controls", "TrueFrame Controls", 962, 944, 0.07f, 2),
         ];
         _exit = exit;
@@ -253,6 +254,8 @@ internal sealed class VrHost : IDisposable
                 }
             }
 
+            // What TrueFrame keeps from the game in this tick, as the tick before found.
+            _session.CaptureInput(_keepTrigger[0], _keepStick[0], _keepTrigger[1], _keepStick[1]);
             UpdateWristButton();
             Mark("wrist");
 
@@ -278,7 +281,6 @@ internal sealed class VrHost : IDisposable
             if (galleryVisible != _galleryWasVisible)
             {
                 _galleryWasVisible = galleryVisible;
-                _timer.Interval = galleryVisible ? ActiveInterval : IdleInterval;
                 foreach (var part in _room)
                 {
                     part.Overlay!.SetVisible(galleryVisible);
@@ -287,6 +289,15 @@ internal sealed class VrHost : IDisposable
                         part.Panel.Invalidate();
                     }
                 }
+            }
+
+            // Quick ticks while there is something to point at or to touch: a trigger has to be caught
+            // on its way down to be kept from the game.
+            var quick = galleryVisible || _wristReached;
+            if (quick != _quickTicks)
+            {
+                _quickTicks = quick;
+                _timer.Interval = quick ? ActiveInterval : IdleInterval;
             }
 
             UpdatePointer(galleryVisible);
@@ -498,6 +509,12 @@ internal sealed class VrHost : IDisposable
             return false;
         }
 
+        // Without the actions the pointer still works, but the game receives its clicks as well.
+        if (!session.UseActions(Path.Combine(AppContext.BaseDirectory, "input", "actions.json"), out var inputError))
+        {
+            Log.Error(inputError ?? "SteamVR did not take the input actions.");
+        }
+
         try
         {
             foreach (var part in _room)
@@ -579,6 +596,7 @@ internal sealed class VrHost : IDisposable
         _galleryWasVisible = false;
         _viewerWasVisible = false;
         _timer.Interval = IdleInterval;
+        _quickTicks = false;
 
         RequestViewerTexture();
         return true;
@@ -600,6 +618,7 @@ internal sealed class VrHost : IDisposable
         _hoverPanel?.Feed(new OverlayInput(OverlayInputKind.Leave, 0, 0));
         _hoverPanel = null;
         _pointerHand = -1;
+        _keepTrigger[0] = _keepTrigger[1] = _keepStick[0] = _keepStick[1] = false;
 
         foreach (var part in _room)
         {
@@ -742,12 +761,25 @@ internal sealed class VrHost : IDisposable
     private bool? _dotLook;
     private long _pointerStamp;
 
+    // The hands whose trigger, and whose thumbstick, are kept from the game in the next tick.
+    private readonly bool[] _keepTrigger = new bool[2];
+    private readonly bool[] _keepStick = new bool[2];
+    private bool _quickTicks;
+
+    // From where a trigger or a thumbstick counts as in use, and down to where it stays so.
+    private const float PullBegins = 0.05f;
+    private const float PullEnds = 0.02f;
+    private const float TiltBegins = 0.12f;
+    private const float TiltEnds = 0.06f;
+
     /// <summary>
     /// The pointer: TrueFrame's own, not the laser of SteamVR. SteamVR's laser takes the controllers
     /// away from the game while it is out, which VRChat treats like an open system menu and marks the
-    /// user as away. Here the controllers are only read. Where one points at a panel a dot shows, a
-    /// short beam leaves the controller, the trigger clicks and the thumbstick scrolls; the game
-    /// keeps receiving the controllers all the while.
+    /// user as away. Where a controller points at a panel a dot shows, a short beam leaves the
+    /// controller, the trigger clicks and the thumbstick scrolls. Each of the two is kept from the
+    /// game (<see cref="VrSession.CaptureInput"/>) from the moment it is used on a panel until it is
+    /// let go; a hand that only points keeps reaching the game in full, so the game's own idea of
+    /// that hand does not freeze.
     /// </summary>
     private void UpdatePointer(bool galleryVisible)
     {
@@ -797,6 +829,7 @@ internal sealed class VrHost : IDisposable
             {
                 // Counts as held, so that a controller coming back with its trigger down does not click.
                 _triggerWas[hand] = true;
+                _keepTrigger[hand] = _keepStick[hand] = false;
                 continue;
             }
 
@@ -878,6 +911,26 @@ internal sealed class VrHost : IDisposable
                     active = hand;
                 }
             }
+        }
+
+        // What to keep from the game next: a trigger from where it starts to move, a thumbstick from
+        // where it leaves its middle, while their hand is on a panel (or on the wrist light, for the
+        // trigger). Once kept they stay so until let go, also past the edge of the panel: the game
+        // must not find a trigger suddenly pulled or a thumbstick suddenly tilted.
+        for (var hand = 0; hand < 2; hand++)
+        {
+            ref var state = ref _hands[hand];
+            if (state.Device == 0)
+            {
+                continue; // No controller; cleared above.
+            }
+
+            var onPanel = state.Target >= 0 || (hand == active && _pressOverlay is not null);
+            var onLight = hand == 1 && _wristTouched;
+            var pull = state.Input.Pull;
+            var tilt = Math.Max(Math.Abs(state.Input.StickX), Math.Abs(state.Input.StickY));
+            _keepTrigger[hand] = pull > PullEnds && (_keepTrigger[hand] || ((onPanel || onLight) && pull > PullBegins));
+            _keepStick[hand] = tilt > TiltEnds && (_keepStick[hand] || (onPanel && tilt > TiltBegins));
         }
 
         if (active != _pointerHand)

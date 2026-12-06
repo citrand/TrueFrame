@@ -40,8 +40,15 @@ appears in front of you; the same gesture hides it again.
 **Pointing.** Point a controller at the gallery: a short beam leaves the controller and a dot shows
 where it points. Pull the trigger to click and tilt the thumbstick of that hand up or down to scroll.
 This is TrueFrame's own pointer, not the laser of SteamVR, which makes VRChat mark you as away (AFK)
-while it is out. The game keeps receiving the controllers, so a click on a panel is also a trigger
-pull in the game, and the left thumbstick also moves you; scroll with the right hand to stay put.
+while it is out. A trigger pulled on a panel and a thumbstick tilted on one go to TrueFrame only,
+from the moment they start to move until they are let go: the game does not see the click, and the
+thumbstick does not move you. A hand that merely points, and everything else on the controllers,
+keeps reaching the game. The same holds for the trigger of the right hand on the wrist light.
+
+The trigger and the thumbstick are bound for Touch, Index, Vive, Vive Cosmos, HP Reverb G2 and
+Windows Mixed Reality controllers. For another controller, or to change them, open the controller
+bindings of TrueFrame in the SteamVR settings. A controller without a binding still clicks and
+scrolls, but the game receives its input as well.
 
 **The gallery.** Three panels float in the room:
 
@@ -142,7 +149,9 @@ The user interface is an ordinary Avalonia UI (Fluent 2 styling via FluentAvalon
 headless platform. Each changed frame is written into a Direct3D 11 texture that the SteamVR overlay shows
 (rewriting one texture in place avoids the flicker of `SetOverlayRaw`). Where the controllers point is
 worked out from their poses and fed into Avalonia as mouse input, together with the trigger and the
-thumbstick.
+thumbstick. Those two are SteamVR Input actions, read next to the game. While one of them is in use on
+a panel, an action set that binds it once more is switched on for that hand with a priority that keeps
+it from the game.
 
 A few things keep the panels smooth even though Avalonia renders them on the CPU:
 
@@ -159,7 +168,7 @@ A few things keep the panels smooth even though Avalonia renders them on the CPU
 | --- | --- |
 | `src/TrueFrame.Core` | Photo scanning and watching, VRChat paths, settings, the log, overlay transform math |
 | `src/TrueFrame.Overlay` | SteamVR (OpenVR) session and overlay wrappers, photo texture preparation |
-| `src/TrueFrame.App` | The panels (gallery, day list, controls, photo bar, photo settings), view models, and the glue to SteamVR |
+| `src/TrueFrame.App` | The panels (gallery, day list, controls, photo bar, photo settings), view models, the glue to SteamVR, and in `Input` the SteamVR Input actions with their default bindings |
 | `scripts` | `register.cmd` and `unregister.cmd`, copied into `publish` |
 | `tests/TrueFrame.Core.Tests` | Unit tests for the core library |
 
