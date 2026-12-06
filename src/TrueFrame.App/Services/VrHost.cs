@@ -99,7 +99,6 @@ internal sealed class VrHost : IDisposable
     private VrOverlay? _viewerSettingsOverlay;
     private float[]? _viewerSettingsPose;
     private VrOverlay? _dimOverlay;
-    private float _dimDarkness = -1;
     private bool _wristVisible;
     private float _wristGaze;
     private float _wristFacing;
@@ -341,12 +340,7 @@ internal sealed class VrHost : IDisposable
             var dim = showViewer && _viewModel.ViewerDimEverything;
             if (dim)
             {
-                var darkness = MathF.Round((float)_viewModel.ViewerFrameDarkness, 2);
-                if (darkness != _dimDarkness)
-                {
-                    _dimDarkness = darkness;
-                    _dimOverlay!.SetPixels(PhotoTexture.Shade(darkness));
-                }
+                _dimOverlay!.SetAlpha(Math.Clamp((float)_viewModel.ViewerFrameDarkness, 0f, 1f));
             }
 
             _dimOverlay!.SetVisible(dim);
@@ -516,6 +510,7 @@ internal sealed class VrHost : IDisposable
 
             _wristOverlay = session.CreateOverlay("trueframe.wrist", "TrueFrame Wrist Button");
             _wristOverlay.CopyPixels = true;
+            _wristOverlay.SetPixels(PhotoTexture.WristGlowSheet()); // Every look at once; see CopyPixels.
             _wristOverlay.SetWidthMeters(WristButtonMeters);
             _wristOverlay.SetSortOrder(8);
             _wristDevice = null;
@@ -527,10 +522,10 @@ internal sealed class VrHost : IDisposable
             // sheet in front of the eyes would cover the photo as well.
             _dimOverlay = session.CreateOverlay("trueframe.dim", "TrueFrame Dimmer");
             _dimOverlay.CopyPixels = true;
+            _dimOverlay.SetPixels(PhotoTexture.Shade(1)); // Black; how dark it is comes from its opacity.
             _dimOverlay.SetWidthMeters(60f);
             _dimOverlay.SetSortOrder(3);
             _dimPose = null;
-            _dimDarkness = -1;
 
             _frameOverlay = session.CreateOverlay("trueframe.frame", "TrueFrame Viewer Frame");
             _frameOverlay.SetSortOrder(3);
@@ -553,6 +548,7 @@ internal sealed class VrHost : IDisposable
             // The pointer: a dot on the panel pointed at and a short beam on the controller.
             _dotOverlay = session.CreateOverlay("trueframe.pointer", "TrueFrame Pointer");
             _dotOverlay.CopyPixels = true;
+            _dotOverlay.SetPixels(PhotoTexture.PointerDotSheet());
             _dotOverlay.SetSortOrder(9);
             _dotLook = null;
             _beamOverlay = session.CreateOverlay("trueframe.beam", "TrueFrame Pointer Beam");
@@ -713,7 +709,7 @@ internal sealed class VrHost : IDisposable
         if (visible && _wristLook != (_shown, touched))
         {
             _wristLook = (_shown, touched);
-            wrist.SetPixels(PhotoTexture.WristGlow(_shown, touched));
+            wrist.ShowTextureCell(PhotoTexture.WristGlowLook(_shown, touched), PhotoTexture.WristGlowLooks);
             wrist.SetWidthMeters(touched ? WristTouchedMeters : WristButtonMeters); // Swells under the other hand.
         }
     }
@@ -963,7 +959,7 @@ internal sealed class VrHost : IDisposable
             if (_dotLook != pressed)
             {
                 _dotLook = pressed;
-                dot.SetPixels(PhotoTexture.PointerDot(pressed));
+                dot.ShowTextureCell(pressed ? 1 : 0, PhotoTexture.PointerDotLooks);
             }
 
             // The same size to the eye at any distance.

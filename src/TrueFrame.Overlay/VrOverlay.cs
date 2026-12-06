@@ -43,9 +43,14 @@ public sealed class VrOverlay
 
     /// <summary>
     /// Hands SteamVR a copy of the pixels (<c>SetOverlayRaw</c>) instead of a Direct3D texture. For
-    /// small content that is set once in a while: a texture that is sent a single time can fail to
-    /// arrive, and such content has no later frame to make up for it.
+    /// small content that is set once per connection: a texture that is sent a single time can fail
+    /// to arrive, and such content has no later frame to make up for it.
     /// </summary>
+    /// <remarks>
+    /// Every such call takes a block of shared memory that SteamVR keeps until the connection ends,
+    /// and it refuses the call once 200 are held. Content with several looks therefore puts them all
+    /// in one texture and picks one with <see cref="ShowTextureCell"/>.
+    /// </remarks>
     public bool CopyPixels { get; set; }
 
     public bool IsVisible => _api.IsOverlayVisible(Handle);
@@ -168,6 +173,16 @@ public sealed class VrOverlay
     public void ShowTexturePart(int width, int height)
     {
         var bounds = new VRTextureBounds_t { uMin = 0, vMin = 0, uMax = width / (float)_width, vMax = height / (float)_height };
+        _api.SetOverlayTextureBounds(Handle, ref bounds);
+    }
+
+    /// <summary>
+    /// Shows one of <paramref name="count"/> equal pictures that lie side by side in the texture,
+    /// counted from the left. Changing the picture this way sends nothing to SteamVR but four numbers.
+    /// </summary>
+    public void ShowTextureCell(int index, int count)
+    {
+        var bounds = new VRTextureBounds_t { uMin = index / (float)count, vMin = 0, uMax = (index + 1) / (float)count, vMax = 1 };
         _api.SetOverlayTextureBounds(Handle, ref bounds);
     }
 

@@ -88,19 +88,50 @@ public sealed record PhotoTexture(byte[] Pixels, int Width, int Height)
         Render(size, size, canvas =>
         {
             canvas.Clear(SKColors.Transparent);
-            var center = new SKPoint(size / 2f, size / 2f);
-            var color = on ? new SKColor(0x8C, 0xD2, 0xFF) : new SKColor(0xFF, 0xF6, 0xE8);
-            var core = (byte)(touched ? 0xFF : 0xF0);
-            var body = (byte)(touched ? 0xF0 : 0xA0);
-            using var paint = new SKPaint { IsAntialias = true };
-            paint.Shader = SKShader.CreateRadialGradient(
-                center,
-                size / 2f,
-                [SKColors.White.WithAlpha(core), color.WithAlpha(body), color.WithAlpha((byte)(body / 3)), color.WithAlpha(0)],
-                [0f, touched ? 0.5f : 0.3f, touched ? 0.8f : 0.65f, 1f],
-                SKShaderTileMode.Clamp);
-            canvas.DrawCircle(center, size / 2f, paint);
+            DrawWristGlow(canvas, on, touched, size);
         });
+
+    /// <summary>How many looks <see cref="WristGlowSheet"/> holds.</summary>
+    public const int WristGlowLooks = 4;
+
+    /// <summary>Which look of <see cref="WristGlowSheet"/>, counted from the left, is the one asked for.</summary>
+    public static int WristGlowLook(bool on, bool touched) => (on ? 1 : 0) + (touched ? 2 : 0);
+
+    /// <summary>
+    /// Every look of the wrist light side by side in one texture, so that it is handed to SteamVR a
+    /// single time and the look is then chosen by showing a part of it.
+    /// </summary>
+    public static PhotoTexture WristGlowSheet(int size = 128) =>
+        Render(size * WristGlowLooks, size, canvas =>
+        {
+            canvas.Clear(SKColors.Transparent);
+            foreach (var on in new[] { false, true })
+            {
+                foreach (var touched in new[] { false, true })
+                {
+                    canvas.Save();
+                    canvas.Translate(WristGlowLook(on, touched) * size, 0);
+                    DrawWristGlow(canvas, on, touched, size);
+                    canvas.Restore();
+                }
+            }
+        });
+
+    private static void DrawWristGlow(SKCanvas canvas, bool on, bool touched, int size)
+    {
+        var center = new SKPoint(size / 2f, size / 2f);
+        var color = on ? new SKColor(0x8C, 0xD2, 0xFF) : new SKColor(0xFF, 0xF6, 0xE8);
+        var core = (byte)(touched ? 0xFF : 0xF0);
+        var body = (byte)(touched ? 0xF0 : 0xA0);
+        using var paint = new SKPaint { IsAntialias = true };
+        paint.Shader = SKShader.CreateRadialGradient(
+            center,
+            size / 2f,
+            [SKColors.White.WithAlpha(core), color.WithAlpha(body), color.WithAlpha((byte)(body / 3)), color.WithAlpha(0)],
+            [0f, touched ? 0.5f : 0.3f, touched ? 0.8f : 0.65f, 1f],
+            SKShaderTileMode.Clamp);
+        canvas.DrawCircle(center, size / 2f, paint);
+    }
 
     /// <summary>
     /// The spot where a controller points on a panel: a white dot with a dark rim, so that it shows
@@ -110,12 +141,33 @@ public sealed record PhotoTexture(byte[] Pixels, int Width, int Height)
         Render(size, size, canvas =>
         {
             canvas.Clear(SKColors.Transparent);
-            var center = new SKPoint(size / 2f, size / 2f);
-            using var rim = new SKPaint { IsAntialias = true, Color = new SKColor(0, 0, 0, 0x90) };
-            canvas.DrawCircle(center, size * 0.46f, rim);
-            using var dot = new SKPaint { IsAntialias = true, Color = pressed ? new SKColor(0x8C, 0xD2, 0xFF) : SKColors.White };
-            canvas.DrawCircle(center, size * 0.34f, dot);
+            DrawPointerDot(canvas, pressed, size);
         });
+
+    /// <summary>How many looks <see cref="PointerDotSheet"/> holds.</summary>
+    public const int PointerDotLooks = 2;
+
+    /// <summary>
+    /// Both looks of the pointer dot side by side in one texture: at rest on the left, with the trigger
+    /// held on the right. Handed to SteamVR a single time, like <see cref="WristGlowSheet"/>.
+    /// </summary>
+    public static PhotoTexture PointerDotSheet(int size = 64) =>
+        Render(size * PointerDotLooks, size, canvas =>
+        {
+            canvas.Clear(SKColors.Transparent);
+            DrawPointerDot(canvas, pressed: false, size);
+            canvas.Translate(size, 0);
+            DrawPointerDot(canvas, pressed: true, size);
+        });
+
+    private static void DrawPointerDot(SKCanvas canvas, bool pressed, int size)
+    {
+        var center = new SKPoint(size / 2f, size / 2f);
+        using var rim = new SKPaint { IsAntialias = true, Color = new SKColor(0, 0, 0, 0x90) };
+        canvas.DrawCircle(center, size * 0.46f, rim);
+        using var dot = new SKPaint { IsAntialias = true, Color = pressed ? new SKColor(0x8C, 0xD2, 0xFF) : SKColors.White };
+        canvas.DrawCircle(center, size * 0.34f, dot);
+    }
 
     /// <summary>
     /// The beam that leaves a controller towards the panels: a thin strip, bright at the controller
