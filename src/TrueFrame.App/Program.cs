@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using TrueFrame.App.Services;
 using TrueFrame.App.ViewModels;
 using TrueFrame.App.Views;
+using TrueFrame.Core.Control;
 using TrueFrame.Core.Diagnostics;
 using TrueFrame.Core.Settings;
 using TrueFrame.Overlay;
@@ -104,6 +105,7 @@ internal static class Program
         };
 
         VrHost? host = null;
+        ControlServer? control = null;
         if (snapshotFolder is not null)
         {
             // Development aid: render the panels to PNG files without SteamVR, then exit.
@@ -114,6 +116,17 @@ internal static class Program
             Log.Info($"TrueFrame {typeof(Program).Assembly.GetName().Version} started, log: {Detail}");
             host = new VrHost(viewModel, gallery, days, controls, toolbar, viewerSettings, exit.Cancel);
             host.Start();
+            control = StartControl(host, viewModel.ControlPort);
+
+            // Without the light only another program brings the gallery up, so the light goes only
+            // when one can: not when the port is turned off or taken.
+            host.WristLight = viewModel.WristLight || control is null;
+            if (!viewModel.WristLight)
+            {
+                Log.Info(host.WristLight
+                    ? "The wrist light stays although the settings turn it off: no port is listening for other programs"
+                    : "The wrist light is turned off in the settings");
+            }
         }
 
         viewModel.Start();
@@ -130,11 +143,49 @@ internal static class Program
         finally
         {
             TimeEndPeriod(1);
+            control?.Dispose();
             host?.Dispose();
             Log.Info("TrueFrame stopped");
         }
 
         return 0;
+    }
+
+    /// <summary>Lets other programs on this computer show and hide the gallery; see <see cref="ControlServer"/>.</summary>
+    private static ControlServer? StartControl(VrHost host, int port)
+    {
+        if (port <= 0)
+        {
+            return null;
+        }
+
+        var version = typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "";
+        try
+        {
+            // The gallery belongs to the UI thread; a request waits there for its turn.
+            return new ControlServer(port, request => Dispatcher.UIThread.Invoke(() =>
+            {
+                switch (request)
+                {
+                    case GalleryRequest.Show:
+                        host.ShowGallery(true);
+                        break;
+                    case GalleryRequest.Hide:
+                        host.ShowGallery(false);
+                        break;
+                    case GalleryRequest.Toggle:
+                        host.ShowGallery(!host.IsGalleryShown);
+                        break;
+                }
+
+                return new ControlState(version, host.IsConnected, host.IsGalleryShown);
+            }));
+        }
+        catch (System.Net.Sockets.SocketException ex)
+        {
+            Log.Error($"Could not listen for other programs on port {port}; the gallery opens with the wrist light only", ex);
+            return null;
+        }
     }
 
     [DllImport("winmm.dll", EntryPoint = "timeBeginPeriod")]

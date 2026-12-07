@@ -199,6 +199,34 @@ internal sealed class VrHost : IDisposable
 
     public void Start() => _timer.Start();
 
+    /// <summary>
+    /// Whether the wrist light is there. Without it the gallery is shown and hidden by another
+    /// program alone, so it may only go when one can reach TrueFrame.
+    /// </summary>
+    public bool WristLight { get; set; } = true;
+
+    /// <summary>Whether SteamVR is there to show anything.</summary>
+    public bool IsConnected => _session is not null;
+
+    /// <summary>Whether the gallery is asked for, with the wrist light or by another program.</summary>
+    public bool IsGalleryShown => _shown;
+
+    /// <summary>Shows or hides the gallery, as the wrist light does. Call on the UI thread.</summary>
+    public void ShowGallery(bool shown)
+    {
+        if (shown == _shown)
+        {
+            return;
+        }
+
+        _shown = shown;
+        if (shown)
+        {
+            // Showing the gallery brings it to where the user is looking now.
+            _galleryPose = null;
+        }
+    }
+
     public void Dispose()
     {
         _timer.Stop();
@@ -652,7 +680,7 @@ internal sealed class VrHost : IDisposable
         var touched = false;
         var reaching = false;
         uint? hand = null;
-        if (left is { } leftDevice && session.GetDevicePose(leftDevice) is { } leftPose && session.GetHeadPose() is { } head)
+        if (WristLight && left is { } leftDevice && session.GetDevicePose(leftDevice) is { } leftPose && session.GetHeadPose() is { } head)
         {
             // The light shows while the wrist is turned over (the palm towards the eyes, like looking
             // at the inside of the wrist), held up and looked at. It always faces the eyes.
@@ -714,13 +742,7 @@ internal sealed class VrHost : IDisposable
 
         if (pressed)
         {
-            _shown = !_shown;
-            if (_shown)
-            {
-                // Showing the gallery brings it to where the user is looking now.
-                _galleryPose = null;
-            }
-
+            ShowGallery(!_shown);
             session.Pulse(hand!.Value);
             LogLaser(_shown ? "wrist: gallery shown" : "wrist: gallery hidden");
         }

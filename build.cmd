@@ -71,6 +71,7 @@ exit /b 0
 rem What a copy that is handed on has to carry: the licenses, and how to use it.
 copy /y LICENSE "%OUT%\LICENSE.txt" >nul
 copy /y README.md "%OUT%\README.md" >nul
+xcopy /y /i /q docs "%OUT%\docs" >nul
 copy /y src\TrueFrame.Overlay\Vendor\OpenVR\LICENSE "%OUT%\LICENSE-OpenVR.txt" >nul
 if errorlevel 1 (
   echo Could not copy the license files.

@@ -141,6 +141,12 @@ public partial class GalleryViewModel : ObservableObject, IDisposable
     /// <summary>Laser directions learned in an earlier session (left x y z, right x y z), or null.</summary>
     public double[]? LaserDirections => _settings.LaserDirections;
 
+    /// <summary>The port where other programs show and hide the gallery; 0 for none.</summary>
+    public int ControlPort => _settings.ControlPort;
+
+    /// <summary>Whether the settings ask for the wrist light.</summary>
+    public bool WristLight => _settings.WristLight;
+
     public void Start() => _ = ReloadAsync();
 
     [RelayCommand]

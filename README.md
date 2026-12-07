@@ -97,6 +97,18 @@ so portrait photos reach further up.
 Everything is kept in `%APPDATA%\TrueFrame\settings.json`. Deleting that file brings all settings
 back to their defaults.
 
+### Control from other programs
+
+A launcher or any other program on the same computer can show and hide the gallery, and ask whether
+it is shown, over HTTP on port 47110:
+
+```powershell
+Invoke-RestMethod -Method Post http://127.0.0.1:47110/gallery/toggle
+```
+
+[Controlling TrueFrame over HTTP](docs/http-control.md) describes the requests and answers, and how
+such a launcher does without the wrist light.
+
 ### Photo folder
 
 The VRChat photo folder is detected automatically (`Pictures\VRChat`, or `picture_output_folder` from
@@ -123,7 +135,7 @@ were built as their version (`2026.12.6`).
 | `build` | Errors only, with paths masked. No debug files. The build to use every day. |
 | `build debug` | Everything: timings, slow frames, what the panels and the wrist light are doing, which photos are opened. Paths and names as they are; for investigating on your own machine. |
 | `build masked` | The same, with the names of files, folders and worlds replaced by short codes (`<path 50ddcaee.png>`), and paths in error messages removed. For a log you hand to someone else. |
-| `build package` | Like `build`, but as a single `TrueFrame.exe` that holds the program, its libraries and the .NET runtime, so it runs on a computer without .NET. Goes to `dist` as a folder and a zip file of it (`TrueFrame-2026.12.6-win-x64.zip`). Next to the executable are only `register.cmd`, `unregister.cmd`, the controller bindings in `input`, the licenses and this README; keep them together. For handing TrueFrame to someone else. |
+| `build package` | Like `build`, but as a single `TrueFrame.exe` that holds the program, its libraries and the .NET runtime, so it runs on a computer without .NET. Goes to `dist` as a folder and a zip file of it (`TrueFrame-2026.12.6-win-x64.zip`). Next to the executable are only `register.cmd`, `unregister.cmd`, the controller bindings in `input`, the licenses, this README and `docs`; keep them together. For handing TrueFrame to someone else. |
 
 A masked code stays the same for the same file, so lines about one photo can still be matched.
 
@@ -169,7 +181,7 @@ A few things keep the panels smooth even though Avalonia renders them on the CPU
 
 | Path | Contents |
 | --- | --- |
-| `src/TrueFrame.Core` | Photo scanning and watching, VRChat paths, settings, the log, overlay transform math |
+| `src/TrueFrame.Core` | Photo scanning and watching, VRChat paths, settings, the log, overlay transform math, the HTTP control for other programs |
 | `src/TrueFrame.Overlay` | SteamVR (OpenVR) session and overlay wrappers, photo texture preparation |
 | `src/TrueFrame.App` | The panels (gallery, day list, controls, photo bar, photo settings), view models, the glue to SteamVR, and in `Input` the SteamVR Input actions with their default bindings |
 | `scripts` | `register.cmd` and `unregister.cmd`, copied into `publish` |

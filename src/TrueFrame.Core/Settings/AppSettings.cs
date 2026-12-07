@@ -64,11 +64,31 @@ public sealed class AppSettings
     /// </summary>
     public double[]? LaserDirections { get; set; }
 
+    /// <summary>
+    /// The port on this computer where other programs, such as a launcher, show and hide the gallery
+    /// over HTTP. 0 turns this off.
+    /// </summary>
+    public int ControlPort { get; set; } = DefaultControlPort;
+
+    public const int DefaultControlPort = 47110;
+
+    /// <summary>
+    /// Whether the light on the left wrist is there to show and hide the gallery. Turned off for a
+    /// launcher that does it through <see cref="ControlPort"/> instead. The light stays whenever
+    /// that port is not listening, since nothing else could bring the gallery up then.
+    /// </summary>
+    public bool WristLight { get; set; } = true;
+
     public void Normalize()
     {
         if (LaserDirections is { Length: not 6 } || LaserDirections?.Any(v => !double.IsFinite(v)) == true)
         {
             LaserDirections = null;
+        }
+
+        if (ControlPort is < 0 or > 65535)
+        {
+            ControlPort = DefaultControlPort;
         }
 
         ExcludedFolders ??= [];
