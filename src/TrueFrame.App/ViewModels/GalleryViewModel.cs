@@ -73,6 +73,10 @@ public partial class GalleryViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial bool IsSettingsOpen { get; set; }
 
+    /// <summary>Whether the wrist light is there; its settings are shown only then.</summary>
+    [ObservableProperty]
+    public partial bool HasWristLight { get; set; } = true;
+
     /// <summary>The settings of the enlarged photo, shown next to it.</summary>
     [ObservableProperty]
     public partial bool IsViewerSettingsOpen { get; set; }
@@ -141,11 +145,8 @@ public partial class GalleryViewModel : ObservableObject, IDisposable
     /// <summary>Laser directions learned in an earlier session (left x y z, right x y z), or null.</summary>
     public double[]? LaserDirections => _settings.LaserDirections;
 
-    /// <summary>The port where other programs show and hide the gallery; 0 for none.</summary>
+    /// <summary>The port where WristRig shows and hides the gallery, in the WristRig edition; 0 for none.</summary>
     public int ControlPort => _settings.ControlPort;
-
-    /// <summary>Whether the settings ask for the wrist light.</summary>
-    public bool WristLight => _settings.WristLight;
 
     public void Start() => _ = ReloadAsync();
 

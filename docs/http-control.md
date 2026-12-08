@@ -1,14 +1,17 @@
 # Controlling TrueFrame over HTTP
 
-A launcher or any other program on the same computer can show and hide the gallery of TrueFrame, and
-ask whether it is shown, over HTTP.
+The WristRig edition of TrueFrame, the one WristRig starts (see
+[TrueFrame as an app of WristRig](wristrig.md)), is shown and hidden over HTTP. TrueFrame on its
+own does not listen on any port.
 
 ## Where
 
 - **Address:** `http://127.0.0.1:47110`
-- **Reach:** the loopback address only. Nothing outside this computer reaches it.
-- **Port:** `ControlPort` in `%APPDATA%\TrueFrame\settings.json`; 0 turns the control off. A change
-  takes effect when TrueFrame is started again.
+- **Reach:** the loopback address only. Nothing outside this computer reaches it, and what a web
+  page in a browser sends is refused (see "Errors").
+- **Port:** `ControlPort` in `%APPDATA%\TrueFrame\settings.json`. A change takes effect when
+  TrueFrame is started again. With 0, or with the port taken by another program, there is no
+  control and the wrist light is there instead.
 - **Authentication:** none.
 - **Connections:** one request per connection. Every answer carries `Connection: close`.
 
@@ -20,7 +23,6 @@ ask whether it is shown, over HTTP.
 | `POST` | `/gallery/show` | Shows the gallery in front of where you are looking. Nothing happens when it is shown already |
 | `POST` | `/gallery/hide` | Hides the gallery. Nothing happens when it is hidden already |
 | `POST` | `/gallery/toggle` | Shows the gallery when it is hidden, hides it when it is shown |
-| `OPTIONS` | any | Answers `204 No Content`, for a page that asks before it sends (CORS) |
 
 A slash at the end of a path and a query (`?…`) are ignored. A request may carry a body of up to
 64 KB; it is read and ignored.
@@ -46,7 +48,6 @@ appears once SteamVR is connected.
 Headers of every answer:
 
 - `Content-Type: application/json; charset=utf-8`
-- `Access-Control-Allow-Origin: *`, so `fetch` on a page may call it
 - `Cache-Control: no-store`
 
 ## Errors
@@ -56,6 +57,7 @@ The body is `{"error":"…"}` with a description.
 | Status | When |
 | --- | --- |
 | `400 Bad Request` | The request is not HTTP, its headers exceed 8 KB or its body exceeds 64 KB |
+| `403 Forbidden` | The request carries an `Origin` header, as every request of a web page does, or its `Host` is not `127.0.0.1` or `localhost` |
 | `404 Not Found` | A path other than the four above |
 | `405 Method Not Allowed` | `POST` to `/state`, or `GET` to a path under `/gallery` |
 | `500 Internal Server Error` | TrueFrame could not carry out the request |
@@ -68,15 +70,9 @@ A request that is not complete within 3 seconds is dropped without an answer.
 - **Right after the start:** the port answers before SteamVR is connected; `steamVr` tells.
 - **How soon it shows:** a request takes effect with the next frame of TrueFrame, within 50 ms while
   the gallery is hidden and within 11 ms while it is shown.
-- **Following the state:** TrueFrame does not announce changes. The gallery may also be shown and
-  hidden with the wrist light, so read `/state` from time to time to keep a display in step.
-
-## Doing without the wrist light
-
-A launcher that shows and hides the gallery can do without the light on the left wrist: set
-`WristLight` to `false` in `settings.json` and start TrueFrame again. There is no switch for this in
-the settings panel on purpose, since without the light only another program brings the gallery up.
-The light stays regardless when the port is turned off or taken by another program.
+- **Following the state:** TrueFrame does not announce changes. Nothing but a request shows or
+  hides the gallery, so the answer to a request is the state until the next one; read `/state`
+  from time to time to notice TrueFrame going away.
 
 ## Examples
 
@@ -86,8 +82,4 @@ Invoke-RestMethod http://127.0.0.1:47110/state
 
 ```powershell
 Invoke-RestMethod -Method Post http://127.0.0.1:47110/gallery/toggle
-```
-
-```javascript
-const state = await (await fetch("http://127.0.0.1:47110/gallery/toggle", { method: "POST" })).json();
 ```

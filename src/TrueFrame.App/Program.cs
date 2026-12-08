@@ -7,7 +7,9 @@ using Avalonia.Threading;
 using TrueFrame.App.Services;
 using TrueFrame.App.ViewModels;
 using TrueFrame.App.Views;
+#if WRISTRIG
 using TrueFrame.Core.Control;
+#endif
 using TrueFrame.Core.Diagnostics;
 using TrueFrame.Core.Settings;
 using TrueFrame.Overlay;
@@ -28,6 +30,13 @@ internal static class Program
     private const LogDetail Detail = LogDetail.Masked;
 #else
     private const LogDetail Detail = LogDetail.Minimal;
+#endif
+
+    // The WristRig edition (build.cmd wristrig) is started by WristRig and shown and hidden from there.
+#if WRISTRIG
+    private const string Edition = " (app of WristRig)";
+#else
+    private const string Edition = "";
 #endif
 
     [STAThread]
@@ -105,7 +114,9 @@ internal static class Program
         };
 
         VrHost? host = null;
+#if WRISTRIG
         ControlServer? control = null;
+#endif
         if (snapshotFolder is not null)
         {
             // Development aid: render the panels to PNG files without SteamVR, then exit.
@@ -113,20 +124,16 @@ internal static class Program
         }
         else
         {
-            Log.Info($"TrueFrame {typeof(Program).Assembly.GetName().Version} started, log: {Detail}");
+            Log.Info($"TrueFrame {typeof(Program).Assembly.GetName().Version}{Edition} started, log: {Detail}");
             host = new VrHost(viewModel, gallery, days, controls, toolbar, viewerSettings, exit.Cancel);
             host.Start();
+#if WRISTRIG
+            // The WristRig edition is shown and hidden by WristRig, over HTTP, and has no wrist light.
+            // Should the port be turned off or taken, the light stays, since nothing else could
+            // bring the gallery up then.
             control = StartControl(host, viewModel.ControlPort);
-
-            // Without the light only another program brings the gallery up, so the light goes only
-            // when one can: not when the port is turned off or taken.
-            host.WristLight = viewModel.WristLight || control is null;
-            if (!viewModel.WristLight)
-            {
-                Log.Info(host.WristLight
-                    ? "The wrist light stays although the settings turn it off: no port is listening for other programs"
-                    : "The wrist light is turned off in the settings");
-            }
+            viewModel.HasWristLight = host.WristLight = control is null;
+#endif
         }
 
         viewModel.Start();
@@ -143,7 +150,9 @@ internal static class Program
         finally
         {
             TimeEndPeriod(1);
+#if WRISTRIG
             control?.Dispose();
+#endif
             host?.Dispose();
             Log.Info("TrueFrame stopped");
         }
@@ -151,7 +160,8 @@ internal static class Program
         return 0;
     }
 
-    /// <summary>Lets other programs on this computer show and hide the gallery; see <see cref="ControlServer"/>.</summary>
+#if WRISTRIG
+    /// <summary>Lets WristRig show and hide the gallery; see <see cref="ControlServer"/>.</summary>
     private static ControlServer? StartControl(VrHost host, int port)
     {
         if (port <= 0)
@@ -183,10 +193,11 @@ internal static class Program
         }
         catch (System.Net.Sockets.SocketException ex)
         {
-            Log.Error($"Could not listen for other programs on port {port}; the gallery opens with the wrist light only", ex);
+            Log.Error($"Could not listen for WristRig on port {port}; the gallery opens with the wrist light instead", ex);
             return null;
         }
     }
+#endif
 
     [DllImport("winmm.dll", EntryPoint = "timeBeginPeriod")]
     private static extern uint TimeBeginPeriod(uint milliseconds);

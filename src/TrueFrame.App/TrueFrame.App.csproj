@@ -14,8 +14,19 @@
     <DefineConstants Condition="'$(TrueFrameLog)' == 'full'">$(DefineConstants);LOG_FULL</DefineConstants>
     <DefineConstants Condition="'$(TrueFrameLog)' == 'masked'">$(DefineConstants);LOG_MASKED</DefineConstants>
   </PropertyGroup>
+  <!-- The edition: none for TrueFrame on its own, which SteamVR starts and the wrist light shows, or
+       "wristrig" for the app of WristRig, which WristRig starts and shows over HTTP. Chosen by
+       build.cmd. -->
+  <PropertyGroup>
+    <DefineConstants Condition="'$(TrueFrameEdition)' == 'wristrig'">$(DefineConstants);WRISTRIG</DefineConstants>
+  </PropertyGroup>
   <ItemGroup>
+    <!-- On its own, TrueFrame is registered with SteamVR; as an app of WristRig it is declared to WristRig. -->
     <Content Include="..\..\scripts\register.cmd;..\..\scripts\unregister.cmd" Link="%(Filename)%(Extension)"
+             Condition="'$(TrueFrameEdition)' != 'wristrig'"
+             CopyToOutputDirectory="Never" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\scripts\app.json" Link="%(Filename)%(Extension)"
+             Condition="'$(TrueFrameEdition)' == 'wristrig'"
              CopyToOutputDirectory="Never" CopyToPublishDirectory="PreserveNewest" />
     <!-- The SteamVR Input actions and what they are bound to on each kind of controller. -->
     <Content Include="Input\*.json" Link="input\%(Filename)%(Extension)"

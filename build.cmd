@@ -7,6 +7,9 @@ rem   build masked     logs everything, with the names of files and folders mask
 rem                    for a log that is handed to someone else
 rem   build package    the regular build as a single TrueFrame.exe that holds the .NET runtime,
 rem                    for a computer without .NET: a folder and a zip file of it in "dist"
+rem   build wristrig   the app of WristRig, packaged the same way: WristRig starts it and
+rem                    shows and hides the gallery, and it has no wrist light. A folder named
+rem                    "trueframe", for the apps folder of WristRig, and wristrig-trueframe.zip
 rem
 rem The version of a build is the day it was made, such as 2026.12.6.
 setlocal
@@ -17,6 +20,9 @@ if "%VARIANT%"=="" set VARIANT=release
 
 set OUT=publish
 set RUNTIME=--self-contained false
+set EDITION=
+rem One executable that holds the program, its libraries and the .NET runtime, compressed.
+set SINGLE=--self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
 if /i "%VARIANT%"=="release" (
   set LOG=minimal
   set SYMBOLS=-p:DebugType=none -p:DebugSymbols=false
@@ -29,10 +35,14 @@ if /i "%VARIANT%"=="release" (
 ) else if /i "%VARIANT%"=="package" (
   set LOG=minimal
   set SYMBOLS=-p:DebugType=none -p:DebugSymbols=false
-  rem One executable that holds the program, its libraries and the .NET runtime, compressed.
-  set RUNTIME=--self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
+  set RUNTIME=%SINGLE%
+) else if /i "%VARIANT%"=="wristrig" (
+  set LOG=minimal
+  set SYMBOLS=-p:DebugType=none -p:DebugSymbols=false
+  set RUNTIME=%SINGLE%
+  set EDITION=-p:TrueFrameEdition=wristrig
 ) else (
-  echo Usage: build [release ^| debug ^| masked ^| package]
+  echo Usage: build [release ^| debug ^| masked ^| package ^| wristrig]
   exit /b 2
 )
 
@@ -48,10 +58,24 @@ if "%VERSION%"=="" (
   exit /b 1
 )
 
-if /i "%VARIANT%"=="package" set OUT=dist\TrueFrame-%VERSION%
+rem What is zipped, and into what. The folder of the app of WristRig is named after it, which is
+rem what WristRig expects in its apps folder; it sits in a folder of its own to have that name.
+rem The zip file has the same name with every version, for the catalog of WristRig to point at.
+set ZIPPED=
+if /i "%VARIANT%"=="package" (
+  set OUT=dist\TrueFrame-%VERSION%
+  set ZIPPED=dist\TrueFrame-%VERSION%
+  set ZIP=dist\TrueFrame-%VERSION%-win-x64.zip
+)
+if /i "%VARIANT%"=="wristrig" (
+  set OUT=dist\TrueFrame-%VERSION%-wristrig\trueframe
+  set ZIPPED=dist\TrueFrame-%VERSION%-wristrig\trueframe
+  set ZIP=dist\wristrig-trueframe.zip
+  if exist "dist\TrueFrame-%VERSION%-wristrig" rmdir /s /q "dist\TrueFrame-%VERSION%-wristrig"
+)
 
 if exist "%OUT%" rmdir /s /q "%OUT%"
-dotnet publish src\TrueFrame.App\TrueFrame.App.csproj -c Release -r win-x64 %RUNTIME% -p:Version=%VERSION% -p:TrueFrameLog=%LOG% %SYMBOLS% -o "%OUT%" --nologo -v:minimal
+dotnet publish src\TrueFrame.App\TrueFrame.App.csproj -c Release -r win-x64 %RUNTIME% %EDITION% -p:Version=%VERSION% -p:TrueFrameLog=%LOG% %SYMBOLS% -o "%OUT%" --nologo -v:minimal
 if errorlevel 1 (
   echo Build failed.
   exit /b 1
@@ -60,7 +84,7 @@ if errorlevel 1 (
 rem Some packages bring debug files of their own; the regular build goes without any.
 if /i not "%VARIANT%"=="debug" if /i not "%VARIANT%"=="masked" del /q "%OUT%\*.pdb" 2>nul
 
-if /i "%VARIANT%"=="package" goto package
+if not "%ZIPPED%"=="" goto package
 
 echo.
 echo Built the %VARIANT% variant, version %VERSION%, into "%~dp0%OUT%".
@@ -78,15 +102,23 @@ if errorlevel 1 (
   exit /b 1
 )
 
-set ZIP=dist\TrueFrame-%VERSION%-win-x64.zip
+if /i "%VARIANT%"=="wristrig" (
+  rem What TrueFrame is to WristRig carries the version too.
+  powershell -NoProfile -Command "$f = '%OUT%\app.json'; [IO.File]::WriteAllText($f, [IO.File]::ReadAllText($f).Replace('0.0.0', '%VERSION%'))"
+  if errorlevel 1 (
+    echo Could not write the version into app.json.
+    exit /b 1
+  )
+)
+
 if exist "%ZIP%" del /q "%ZIP%"
-powershell -NoProfile -Command "Compress-Archive -Path '%OUT%' -DestinationPath '%ZIP%'"
+powershell -NoProfile -Command "Compress-Archive -Path '%ZIPPED%' -DestinationPath '%ZIP%'"
 if errorlevel 1 (
   echo Could not make the zip file.
   exit /b 1
 )
 
 echo.
-echo Built the package, version %VERSION%, into "%~dp0%OUT%"
+echo Built the %VARIANT%, version %VERSION%, into "%~dp0%OUT%"
 echo and "%~dp0%ZIP%". It runs without .NET installed.
 exit /b 0

@@ -97,17 +97,11 @@ so portrait photos reach further up.
 Everything is kept in `%APPDATA%\TrueFrame\settings.json`. Deleting that file brings all settings
 back to their defaults.
 
-### Control from other programs
+### With WristRig
 
-A launcher or any other program on the same computer can show and hide the gallery, and ask whether
-it is shown, over HTTP on port 47110:
-
-```powershell
-Invoke-RestMethod -Method Post http://127.0.0.1:47110/gallery/toggle
-```
-
-[Controlling TrueFrame over HTTP](docs/http-control.md) describes the requests and answers, and how
-such a launcher does without the wrist light.
+TrueFrame also comes as an app of WristRig, a wrist launcher for SteamVR: WristRig starts it, and
+a button there shows and hides the gallery in place of the wrist light.
+[TrueFrame as an app of WristRig](docs/wristrig.md) tells how to set it up.
 
 ### Photo folder
 
@@ -126,7 +120,7 @@ says **Loading…**, and one that could not be made says **Could not load**.
 
 ## Build variants and the log
 
-`build.cmd` takes the kind of build as its argument. All but the package go to `publish`, replacing
+`build.cmd` takes the kind of build as its argument. All but the two packages go to `publish`, replacing
 what was there. All write their log to `%APPDATA%\TrueFrame\TrueFrame.log`, and carry the day they
 were built as their version (`2026.12.6`).
 
@@ -136,6 +130,7 @@ were built as their version (`2026.12.6`).
 | `build debug` | Everything: timings, slow frames, what the panels and the wrist light are doing, which photos are opened. Paths and names as they are; for investigating on your own machine. |
 | `build masked` | The same, with the names of files, folders and worlds replaced by short codes (`<path 50ddcaee.png>`), and paths in error messages removed. For a log you hand to someone else. |
 | `build package` | Like `build`, but as a single `TrueFrame.exe` that holds the program, its libraries and the .NET runtime, so it runs on a computer without .NET. Goes to `dist` as a folder and a zip file of it (`TrueFrame-2026.12.6-win-x64.zip`). Next to the executable are only `register.cmd`, `unregister.cmd`, the controller bindings in `input`, the licenses, this README and `docs`; keep them together. For handing TrueFrame to someone else. |
+| `build wristrig` | The app of WristRig, packaged like `build package`: it has no wrist light and listens on a port for WristRig instead. Goes to `dist` as a folder named `trueframe`, for the `apps` folder of WristRig, and a zip file of it (`wristrig-trueframe.zip`). It holds `app.json` in place of `register.cmd` and `unregister.cmd`. |
 
 A masked code stays the same for the same file, so lines about one photo can still be matched.
 
@@ -181,10 +176,10 @@ A few things keep the panels smooth even though Avalonia renders them on the CPU
 
 | Path | Contents |
 | --- | --- |
-| `src/TrueFrame.Core` | Photo scanning and watching, VRChat paths, settings, the log, overlay transform math, the HTTP control for other programs |
+| `src/TrueFrame.Core` | Photo scanning and watching, VRChat paths, settings, the log, overlay transform math, the HTTP control of the WristRig edition |
 | `src/TrueFrame.Overlay` | SteamVR (OpenVR) session and overlay wrappers, photo texture preparation |
 | `src/TrueFrame.App` | The panels (gallery, day list, controls, photo bar, photo settings), view models, the glue to SteamVR, and in `Input` the SteamVR Input actions with their default bindings |
-| `scripts` | `register.cmd` and `unregister.cmd`, copied into `publish` |
+| `scripts` | `register.cmd` and `unregister.cmd`, copied into `publish`, and `app.json`, which declares the WristRig edition to WristRig |
 | `tests/TrueFrame.Core.Tests` | Unit tests for the core library |
 
 ## Third-party software

@@ -65,19 +65,12 @@ public sealed class AppSettings
     public double[]? LaserDirections { get; set; }
 
     /// <summary>
-    /// The port on this computer where other programs, such as a launcher, show and hide the gallery
-    /// over HTTP. 0 turns this off.
+    /// The port on this computer where WristRig shows and hides the gallery over HTTP. Used by the
+    /// WristRig edition only; 0 turns it off, and the wrist light is there instead.
     /// </summary>
     public int ControlPort { get; set; } = DefaultControlPort;
 
     public const int DefaultControlPort = 47110;
-
-    /// <summary>
-    /// Whether the light on the left wrist is there to show and hide the gallery. Turned off for a
-    /// launcher that does it through <see cref="ControlPort"/> instead. The light stays whenever
-    /// that port is not listening, since nothing else could bring the gallery up then.
-    /// </summary>
-    public bool WristLight { get; set; } = true;
 
     public void Normalize()
     {

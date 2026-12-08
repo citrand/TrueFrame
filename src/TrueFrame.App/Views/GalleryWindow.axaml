@@ -143,52 +143,55 @@
                       TickFrequency="0.05" IsSnapToTickEnabled="True" />
               <TextBlock Classes="caption" Text="The settings of an enlarged photo are next to the photo." />
 
-              <!-- The light on the left wrist that shows and hides the gallery. -->
-              <TextBlock Classes="title" Text="Wrist light" Margin="0,14,0,0" />
-              <TextBlock Classes="caption" TextWrapping="Wrap"
-                         Text="Shows while the left wrist is turned this far over and looked at. 0° is the top of the controller towards your eyes, 90° edge-on." />
-              <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="Wrist angle" />
-                <TextBlock Grid.Column="1" Classes="caption"
-                           Text="{Binding WristAngleDegrees, StringFormat='{}{0:0}°'}" />
-              </Grid>
-              <Slider Minimum="0" Maximum="180" Value="{Binding WristAngleDegrees}"
-                      TickFrequency="5" IsSnapToTickEnabled="True" />
-              <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="Allowed range" />
-                <TextBlock Grid.Column="1" Classes="caption"
-                           Text="{Binding WristToleranceDegrees, StringFormat='{}±{0:0}°'}" />
-              </Grid>
-              <Slider Minimum="5" Maximum="90" Value="{Binding WristToleranceDegrees}"
-                      TickFrequency="5" IsSnapToTickEnabled="True" />
-              <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="Brightness" />
-                <TextBlock Grid.Column="1" Classes="caption"
-                           Text="{Binding WristBrightness, StringFormat='{}{0:0%}'}" />
-              </Grid>
-              <Slider Minimum="0.1" Maximum="1" Value="{Binding WristBrightness}"
-                      TickFrequency="0.05" IsSnapToTickEnabled="True" />
-              <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="Position X" />
-                <TextBlock Grid.Column="1" Classes="caption"
-                           Text="{Binding WristOffsetX, StringFormat='{}{0:+0.00;-0.00;0.00} m'}" />
-              </Grid>
-              <Slider Minimum="-0.15" Maximum="0.15" Value="{Binding WristOffsetX}"
-                      TickFrequency="0.01" IsSnapToTickEnabled="True" />
-              <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="Position Y" />
-                <TextBlock Grid.Column="1" Classes="caption"
-                           Text="{Binding WristOffsetY, StringFormat='{}{0:+0.00;-0.00;0.00} m'}" />
-              </Grid>
-              <Slider Minimum="-0.15" Maximum="0.15" Value="{Binding WristOffsetY}"
-                      TickFrequency="0.01" IsSnapToTickEnabled="True" />
-              <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="Position Z" />
-                <TextBlock Grid.Column="1" Classes="caption"
-                           Text="{Binding WristOffsetZ, StringFormat='{}{0:+0.00;-0.00;0.00} m'}" />
-              </Grid>
-              <Slider Minimum="-0.15" Maximum="0.15" Value="{Binding WristOffsetZ}"
-                      TickFrequency="0.01" IsSnapToTickEnabled="True" />
+              <!-- The light on the left wrist that shows and hides the gallery. The WristRig edition
+                   has none, and so none of its settings: WristRig shows and hides the gallery there. -->
+              <StackPanel Spacing="10" IsVisible="{Binding HasWristLight}">
+                <TextBlock Classes="title" Text="Wrist light" Margin="0,14,0,0" />
+                <TextBlock Classes="caption" TextWrapping="Wrap"
+                           Text="Shows while the left wrist is turned this far over and looked at. 0° is the top of the controller towards your eyes, 90° edge-on." />
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="Wrist angle" />
+                  <TextBlock Grid.Column="1" Classes="caption"
+                             Text="{Binding WristAngleDegrees, StringFormat='{}{0:0}°'}" />
+                </Grid>
+                <Slider Minimum="0" Maximum="180" Value="{Binding WristAngleDegrees}"
+                        TickFrequency="5" IsSnapToTickEnabled="True" />
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="Allowed range" />
+                  <TextBlock Grid.Column="1" Classes="caption"
+                             Text="{Binding WristToleranceDegrees, StringFormat='{}±{0:0}°'}" />
+                </Grid>
+                <Slider Minimum="5" Maximum="90" Value="{Binding WristToleranceDegrees}"
+                        TickFrequency="5" IsSnapToTickEnabled="True" />
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="Brightness" />
+                  <TextBlock Grid.Column="1" Classes="caption"
+                             Text="{Binding WristBrightness, StringFormat='{}{0:0%}'}" />
+                </Grid>
+                <Slider Minimum="0.1" Maximum="1" Value="{Binding WristBrightness}"
+                        TickFrequency="0.05" IsSnapToTickEnabled="True" />
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="Position X" />
+                  <TextBlock Grid.Column="1" Classes="caption"
+                             Text="{Binding WristOffsetX, StringFormat='{}{0:+0.00;-0.00;0.00} m'}" />
+                </Grid>
+                <Slider Minimum="-0.15" Maximum="0.15" Value="{Binding WristOffsetX}"
+                        TickFrequency="0.01" IsSnapToTickEnabled="True" />
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="Position Y" />
+                  <TextBlock Grid.Column="1" Classes="caption"
+                             Text="{Binding WristOffsetY, StringFormat='{}{0:+0.00;-0.00;0.00} m'}" />
+                </Grid>
+                <Slider Minimum="-0.15" Maximum="0.15" Value="{Binding WristOffsetY}"
+                        TickFrequency="0.01" IsSnapToTickEnabled="True" />
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="Position Z" />
+                  <TextBlock Grid.Column="1" Classes="caption"
+                             Text="{Binding WristOffsetZ, StringFormat='{}{0:+0.00;-0.00;0.00} m'}" />
+                </Grid>
+                <Slider Minimum="-0.15" Maximum="0.15" Value="{Binding WristOffsetZ}"
+                        TickFrequency="0.01" IsSnapToTickEnabled="True" />
+              </StackPanel>
 
               <TextBlock Classes="title" Text="General" Margin="0,14,0,0" />
               <ToggleSwitch IsChecked="{Binding AutoOpenNewPhotos}" FontSize="20"

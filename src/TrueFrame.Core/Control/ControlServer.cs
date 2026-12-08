@@ -23,7 +23,7 @@ public sealed record ControlState(string Version, bool SteamVr, bool GalleryShow
 }
 
 /// <summary>
-/// Lets other programs on this computer, such as a launcher, show and hide the gallery and ask
+/// Lets WristRig, the launcher that TrueFrame is an app of, show and hide the gallery and ask
 /// whether it is shown, over HTTP:
 /// <code>
 /// GET  /state            the state
@@ -32,8 +32,8 @@ public sealed record ControlState(string Version, bool SteamVr, bool GalleryShow
 /// POST /gallery/toggle   shows it when hidden, hides it when shown
 /// </code>
 /// Every answer is the state as JSON, after the request was carried out. The server listens on the
-/// loopback address only, so nothing outside this computer reaches it. It speaks just enough HTTP
-/// for this: one request per connection.
+/// loopback address only, so nothing outside this computer reaches it, and refuses what a web page
+/// in a browser sends. It speaks just enough HTTP for this: one request per connection.
 /// </summary>
 public sealed class ControlServer : IDisposable
 {
@@ -97,7 +97,7 @@ public sealed class ControlServer : IDisposable
             {
                 var stream = client.GetStream();
                 var (status, body) = await ReadRequestAsync(stream, timeout.Token).ConfigureAwait(false) is { } request
-                    ? Answer(request.Method, request.Path)
+                    ? Answer(request)
                     : ("400 Bad Request", Error("Not an HTTP request."));
 
                 var payload = Encoding.UTF8.GetBytes(body);
@@ -105,10 +105,6 @@ public sealed class ControlServer : IDisposable
                     $"HTTP/1.1 {status}\r\n" +
                     "Content-Type: application/json; charset=utf-8\r\n" +
                     $"Content-Length: {payload.Length}\r\n" +
-                    // A launcher built with web technology asks from a page; let it.
-                    "Access-Control-Allow-Origin: *\r\n" +
-                    "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n" +
-                    "Access-Control-Allow-Headers: *\r\n" +
                     "Cache-Control: no-store\r\n" +
                     "Connection: close\r\n\r\n");
                 await stream.WriteAsync(head, timeout.Token).ConfigureAwait(false);
@@ -121,13 +117,17 @@ public sealed class ControlServer : IDisposable
         }
     }
 
-    private (string Status, string Body) Answer(string method, string path)
+    private (string Status, string Body) Answer(Request asked)
     {
-        if (method == "OPTIONS")
+        // A browser names the page a request comes from, and a page has no business here. A name
+        // other than this computer's in "Host" is a page that reached the port under a name of its
+        // own (DNS rebinding).
+        if (asked.Origin || !IsThisComputer(asked.Host))
         {
-            return ("204 No Content", "");
+            return ("403 Forbidden", Error("Only programs on this computer may ask, not web pages."));
         }
 
+        var (method, path) = (asked.Method, asked.Path);
         GalleryRequest? request = path.TrimEnd('/') switch
         {
             "/state" => GalleryRequest.None,
@@ -163,8 +163,23 @@ public sealed class ControlServer : IDisposable
 
     private static string Error(string message) => $"{{\"error\":\"{message}\"}}";
 
-    /// <summary>Reads one request and returns its method and its path without the query, or null when it is not HTTP.</summary>
-    private static async Task<(string Method, string Path)?> ReadRequestAsync(NetworkStream stream, CancellationToken cancel)
+    /// <summary>Whether a "Host" header names this computer, with or without a port.</summary>
+    private static bool IsThisComputer(string? host)
+    {
+        if (host is null)
+        {
+            return true; // HTTP/1.0, which no browser speaks.
+        }
+
+        var colon = host.LastIndexOf(':');
+        var name = colon > 0 && !host.EndsWith(']') ? host[..colon] : host;
+        return name is "127.0.0.1" or "[::1]" || name.Equals("localhost", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private readonly record struct Request(string Method, string Path, string? Host, bool Origin);
+
+    /// <summary>Reads one request: its method, its path without the query and what it says about where it comes from. Null when it is not HTTP.</summary>
+    private static async Task<Request?> ReadRequestAsync(NetworkStream stream, CancellationToken cancel)
     {
         var buffer = new byte[MaxHeaderBytes];
         var length = 0;
@@ -196,12 +211,28 @@ public sealed class ControlServer : IDisposable
         // Take what the request carries off the connection before answering; closing with it unread
         // would reset the connection under the answer.
         long bodyLength = 0;
+        string? host = null;
+        var origin = false;
         foreach (var line in lines.Skip(1))
         {
             var colon = line.IndexOf(':');
-            if (colon > 0 && line.AsSpan(0, colon).Trim().Equals("Content-Length", StringComparison.OrdinalIgnoreCase))
+            if (colon <= 0)
+            {
+                continue;
+            }
+
+            var name = line.AsSpan(0, colon).Trim();
+            if (name.Equals("Content-Length", StringComparison.OrdinalIgnoreCase))
             {
                 _ = long.TryParse(line.AsSpan(colon + 1).Trim(), out bodyLength);
+            }
+            else if (name.Equals("Host", StringComparison.OrdinalIgnoreCase))
+            {
+                host = line[(colon + 1)..].Trim();
+            }
+            else if (name.Equals("Origin", StringComparison.OrdinalIgnoreCase))
+            {
+                origin = true;
             }
         }
 
@@ -224,6 +255,6 @@ public sealed class ControlServer : IDisposable
 
         var path = parts[1];
         var query = path.IndexOf('?');
-        return (parts[0].ToUpperInvariant(), query < 0 ? path : path[..query]);
+        return new Request(parts[0].ToUpperInvariant(), query < 0 ? path : path[..query], host, origin);
     }
 }

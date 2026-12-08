@@ -77,14 +77,39 @@ public class ControlServerTests
     }
 
     [Fact]
-    public async Task Answers_a_page_that_asks_first_and_survives_a_failing_request()
+    public async Task Refuses_a_web_page_and_a_name_that_is_not_this_computer()
+    {
+        var gallery = new Gallery();
+        using var server = new ControlServer(0, gallery.Handle);
+        using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{server.Port}") };
+
+        // A browser names the page a request comes from.
+        var fromPage = new HttpRequestMessage(HttpMethod.Post, "/gallery/toggle");
+        fromPage.Headers.Add("Origin", "https://example.com");
+        Assert.Equal(HttpStatusCode.Forbidden, (await http.SendAsync(fromPage)).StatusCode);
+
+        var asksFirst = new HttpRequestMessage(HttpMethod.Options, "/gallery/toggle");
+        asksFirst.Headers.Add("Origin", "https://example.com");
+        var answer = await http.SendAsync(asksFirst);
+        Assert.Equal(HttpStatusCode.Forbidden, answer.StatusCode);
+        Assert.False(answer.Headers.Contains("Access-Control-Allow-Origin"));
+
+        // A page that reached the port under a name of its own.
+        var renamed = new HttpRequestMessage(HttpMethod.Post, "/gallery/toggle");
+        renamed.Headers.Host = $"example.com:{server.Port}";
+        Assert.Equal(HttpStatusCode.Forbidden, (await http.SendAsync(renamed)).StatusCode);
+        Assert.False(gallery.Shown);
+
+        using var byName = new HttpClient { BaseAddress = new Uri($"http://localhost:{server.Port}") };
+        Assert.Equal(HttpStatusCode.OK, (await byName.PostAsync("/gallery/show", null)).StatusCode);
+        Assert.True(gallery.Shown);
+    }
+
+    [Fact]
+    public async Task Survives_a_failing_request()
     {
         using var server = new ControlServer(0, _ => throw new InvalidOperationException("gone"));
         using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{server.Port}") };
-
-        var asked = await http.SendAsync(new HttpRequestMessage(HttpMethod.Options, "/gallery/toggle"));
-        Assert.Equal(HttpStatusCode.NoContent, asked.StatusCode);
-        Assert.Equal("*", asked.Headers.GetValues("Access-Control-Allow-Origin").Single());
 
         Assert.Equal(HttpStatusCode.InternalServerError, (await http.GetAsync("/state")).StatusCode);
         Assert.Equal(HttpStatusCode.InternalServerError, (await http.GetAsync("/state")).StatusCode);

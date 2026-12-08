@@ -200,8 +200,8 @@ internal sealed class VrHost : IDisposable
     public void Start() => _timer.Start();
 
     /// <summary>
-    /// Whether the wrist light is there. Without it the gallery is shown and hidden by another
-    /// program alone, so it may only go when one can reach TrueFrame.
+    /// Whether the wrist light is there. The WristRig edition goes without: WristRig shows and hides
+    /// the gallery there.
     /// </summary>
     public bool WristLight { get; set; } = true;
 

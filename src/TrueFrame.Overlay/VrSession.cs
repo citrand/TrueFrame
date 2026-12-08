@@ -411,6 +411,11 @@ public sealed class VrSession : IDisposable
                 return true;
             }
 
+            if (OpenVR.Applications?.IsApplicationInstalled(appKey) == false)
+            {
+                return true; // Not registered: nothing to remove.
+            }
+
             var result = OpenVR.Applications?.RemoveApplicationManifest(manifestPath) ?? EVRApplicationError.None;
             if (result != EVRApplicationError.None)
             {

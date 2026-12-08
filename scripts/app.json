@@ -1,0 +1,44 @@
+{
+  "id": "trueframe",
+  "name": "TrueFrame",
+  "version": "0.0.0",
+  "author": "citrand",
+  "license": "MIT",
+  "description": "Shows the photos you took in VRChat, in VR.",
+  "tags": ["photo", "gallery", "vrchat"],
+  "min_wristrig_version": "0.1.0",
+  "homepage": "https://github.com/citrand/TrueFrame",
+  "repository": "https://github.com/citrand/TrueFrame",
+  "icon": "image",
+  "command": "TrueFrame.exe",
+  "args": [],
+  "state": {
+    "http": {
+      "url": "http://127.0.0.1:47110/state",
+      "interval_ms": 1000,
+      "timeout_ms": 800,
+      "retry_interval_ms": 3000
+    },
+    "map": {
+      "gallery_shown": "galleryShown",
+      "steam_vr": "steamVr"
+    },
+    "apply_action_response": true
+  },
+  "keys": {
+    "gallery_shown": "bool",
+    "steam_vr": "bool"
+  },
+  "actions": {
+    "toggle_gallery": {
+      "label": "TrueFrame",
+      "icon": "image",
+      "state_key": "gallery_shown",
+      "presentation": "inline",
+      "http": {
+        "method": "POST",
+        "url": "http://127.0.0.1:47110/gallery/toggle"
+      }
+    }
+  }
+}
